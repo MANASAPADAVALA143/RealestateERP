@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { IndexedDbAdapter } from "../integrations/service/storage.ts";
 import { OpsService } from "./opsService.ts";
+import { getAdapter, DEFAULT_WORKSPACE } from "../lib/serviceAdapter.ts";
 import type {
   MaintRequest, WorkOrder, PmSchedule, FacilityAsset,
   Vendor, VendorCategory, VendorStatus, OpsId,
@@ -8,78 +8,11 @@ import type {
   PurchaseOrder, GoodsReceipt, OpsCost,
 } from "./types.ts";
 
-const WORKSPACE = "meridian-ventures";
-
-// ── ros.vendors → Vendor seeder ───────────────────────────────────────────────
-// Runs once on first page load when IndexedDB ops_vendors is empty.
-// Requires Migration 006 (anon SELECT on ros tables).
-
-type RosVendorRow = {
-  id: string; workspace_id: string; name: string; category: string;
-  phone: string | null; email: string | null; status: string; created_at: string | null;
-};
-
-const ROS_CAT: Record<string, VendorCategory> = {
-  HVAC: "HVAC", Plumbing: "Plumbing", Electrical: "Electrical",
-  Civil: "Civil", Painting: "Civil", Cleaning: "Cleaning",
-  Security: "Security",
-};
-
-function rosVendorToOps(v: RosVendorRow): Vendor {
-  const now = v.created_at ?? new Date().toISOString();
-  return {
-    id: v.id as OpsId,
-    workspaceId: WORKSPACE,
-    vendorCode: v.id,
-    companyName: v.name,
-    country: "India",
-    categories: [ROS_CAT[v.category] ?? "General Supplies"],
-    contactPerson: "",
-    phone: v.phone ?? "",
-    email: v.email ?? "",
-    address: "",
-    paymentTermsDays: 30,
-    rating: 4,
-    status: (v.status === "Active" ? "Active" : "Inactive") as VendorStatus,
-    audit: { createdBy: "system", createdAt: now, updatedAt: now },
-  };
-}
-
-let _seedPromise: Promise<void> | null = null;
-
-async function doSeedVendors(db: IndexedDbAdapter): Promise<void> {
-  const url = import.meta.env.VITE_SUPABASE_URL;
-  const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
-  if (!url || !key) return;
-
-  const existing = await db.getByIndex<Vendor>("ops_vendors", "workspaceId", WORKSPACE);
-  if (existing.length > 0) return;
-
-  const { createClient } = await import("@supabase/supabase-js");
-  const { data } = await createClient(url, key)
-    .schema("ros").from("vendors")
-    .select("*").eq("workspace_id", WORKSPACE);
-
-  if (data?.length) {
-    await db.putMany("ops_vendors", (data as RosVendorRow[]).map(rosVendorToOps));
-  }
-}
-
-function seedVendors(): Promise<void> {
-  if (_seedPromise) return _seedPromise;
-  _seedPromise = doSeedVendors(getDb()).catch(() => { /* anon RLS not yet applied */ });
-  return _seedPromise;
-}
-
-let _db: IndexedDbAdapter | null = null;
-function getDb(): IndexedDbAdapter {
-  if (!_db) _db = new IndexedDbAdapter();
-  return _db;
-}
+const WORKSPACE = DEFAULT_WORKSPACE;
 
 let _svc: OpsService | null = null;
 export function opsService(): OpsService {
-  if (!_svc) _svc = new OpsService(getDb(), WORKSPACE);
+  if (!_svc) _svc = new OpsService(getAdapter(), WORKSPACE);
   return _svc;
 }
 
@@ -125,10 +58,7 @@ export function useAssets() {
 
 export function useVendors() {
   const svc = opsService();
-  return useOpsCollection<Vendor>(async () => {
-    await seedVendors();
-    return svc.listVendors();
-  });
+  return useOpsCollection<Vendor>(() => svc.listVendors());
 }
 
 export function useContracts() {

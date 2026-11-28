@@ -2,7 +2,7 @@ import { useState, useMemo, useCallback } from "react";
 import { Download, TrendingUp, TrendingDown, Scale, CheckCircle, AlertTriangle } from "lucide-react";
 import { useEntities } from "../hooks.ts";
 import { computeConsolidation } from "../consolidationEngine.ts";
-import { IndexedDbAdapter } from "../../integrations/service/storage.ts";
+import { getAdapter } from "../../lib/serviceAdapter.ts";
 import type { PLResult, BSResult, TBResult } from "../consolidationEngine.ts";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -116,7 +116,7 @@ export function ConsolPLPage() {
     setRunning(true);
     setError("");
     try {
-      const adapter = new IndexedDbAdapter();
+      const adapter = getAdapter();
       const { startDate, endDate } = fiscalDateRange(fiscalYear);
       const { pl } = await computeConsolidation(adapter, WS, selectedEntities, startDate, endDate);
       setResult(pl);
@@ -290,7 +290,7 @@ export function ConsolBSPage() {
     setRunning(true);
     setError("");
     try {
-      const adapter = new IndexedDbAdapter();
+      const adapter = getAdapter();
       const { startDate, endDate } = fiscalDateRange(fiscalYear);
       const { bs } = await computeConsolidation(adapter, WS, selectedEntities, startDate, endDate);
       setResult(bs);
@@ -423,7 +423,7 @@ export function ConsolTBPage() {
     setRunning(true);
     setError("");
     try {
-      const adapter = new IndexedDbAdapter();
+      const adapter = getAdapter();
       const { startDate, endDate } = fiscalDateRange(fiscalYear);
       const { tb } = await computeConsolidation(adapter, WS, selectedEntities, startDate, endDate);
       setResult(tb);

@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { useEntities, useICTransactions, useEliminations, budService } from "../hooks.ts";
 import { computeConsolidation } from "../consolidationEngine.ts";
-import { IndexedDbAdapter } from "../../integrations/service/storage.ts";
+import { getAdapter } from "../../lib/serviceAdapter.ts";
 import type { ICTransaction, ICTransactionType } from "../types.ts";
 import type { Account } from "../../fin/types.ts";
 
@@ -195,7 +195,7 @@ export function ICPage() {
   const runAdjusted = useCallback(async () => {
     setAdjRunning(true); setAdjError("");
     try {
-      const adapter = new IndexedDbAdapter();
+      const adapter = getAdapter();
       const startDate = `${fiscalYear}-04-01`;
       const endDate   = `${fiscalYear + 1}-03-31`;
       const { pl } = await computeConsolidation(adapter, WS, [], startDate, endDate);

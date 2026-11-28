@@ -177,3 +177,106 @@ export class IndexedDbAdapter implements StorageAdapter {
     await this.wrap((await this.tx(store, "readwrite")).delete(id));
   }
 }
+
+// ─── Supabase Adapter ─────────────────────────────────────────────────────────
+
+const INDEX_COL: Record<IndexName, string> = {
+  workspaceId: "workspace_id",
+  tenantId: "tenant_id",
+  jobId: "job_id",
+};
+
+export class SupabaseAdapter implements StorageAdapter {
+  readonly kind = "server" as const;
+  readonly label = "Supabase (cloud database — shared across devices)";
+  private client: import("@supabase/supabase-js").SupabaseClient;
+
+  constructor(client: import("@supabase/supabase-js").SupabaseClient) {
+    this.client = client;
+  }
+
+  async put<T extends { id: string }>(store: StoreName, value: T): Promise<void> {
+    const col = INDEX_COL.workspaceId;
+    const workspaceId = (value as Record<string, unknown>)["workspaceId"] as string | undefined;
+    const tenantId   = (value as Record<string, unknown>)["tenantId"]   as string | undefined;
+    const jobId      = (value as Record<string, unknown>)["jobId"]      as string | undefined;
+
+    const { error } = await this.client
+      .from("estatecfo_records")
+      .upsert({
+        store_name:   store,
+        id:           value.id,
+        workspace_id: workspaceId ?? null,
+        tenant_id:    tenantId   ?? null,
+        job_id:       jobId      ?? null,
+        data:         value,
+      }, { onConflict: "store_name,id" });
+
+    if (error) throw new Error(`SupabaseAdapter.put(${store}): ${error.message}`);
+    void col;
+  }
+
+  async putMany<T extends { id: string }>(store: StoreName, values: T[]): Promise<void> {
+    if (values.length === 0) return;
+    for (const v of values) await this.put(store, v);
+  }
+
+  async get<T>(store: StoreName, id: string): Promise<T | undefined> {
+    const { data, error } = await this.client
+      .from("estatecfo_records")
+      .select("data")
+      .eq("store_name", store)
+      .eq("id", id)
+      .maybeSingle();
+
+    if (error) throw new Error(`SupabaseAdapter.get(${store}): ${error.message}`);
+    return data ? (data.data as T) : undefined;
+  }
+
+  async getAll<T>(store: StoreName): Promise<T[]> {
+    const { data, error } = await this.client
+      .from("estatecfo_records")
+      .select("data")
+      .eq("store_name", store);
+
+    if (error) throw new Error(`SupabaseAdapter.getAll(${store}): ${error.message}`);
+    return (data ?? []).map((r) => r.data as T);
+  }
+
+  async getByIndex<T>(store: StoreName, index: IndexName, value: string): Promise<T[]> {
+    const col = INDEX_COL[index];
+    const { data, error } = await this.client
+      .from("estatecfo_records")
+      .select("data")
+      .eq("store_name", store)
+      .eq(col, value);
+
+    if (error) throw new Error(`SupabaseAdapter.getByIndex(${store},${index}): ${error.message}`);
+    return (data ?? []).map((r) => r.data as T);
+  }
+
+  async delete(store: StoreName, id: string): Promise<void> {
+    const { error } = await this.client
+      .from("estatecfo_records")
+      .delete()
+      .eq("store_name", store)
+      .eq("id", id);
+
+    if (error) throw new Error(`SupabaseAdapter.delete(${store}): ${error.message}`);
+  }
+}
+
+// ─── createStorageAdapter factory ─────────────────────────────────────────────
+// Pass the supabase client from src/lib/supabase.ts when available.
+// Falls back to IndexedDbAdapter so local dev / tests keep working.
+//
+// Usage in app entry:
+//   import { supabase } from "../../lib/supabase.ts";
+//   const adapter = createStorageAdapter(supabase);
+
+export function createStorageAdapter(
+  supabaseClient?: import("@supabase/supabase-js").SupabaseClient,
+): StorageAdapter {
+  if (supabaseClient) return new SupabaseAdapter(supabaseClient);
+  return new IndexedDbAdapter();
+}

@@ -1,18 +1,15 @@
 import { useState, useEffect, useCallback } from "react";
-import { IndexedDbAdapter } from "../integrations/service/storage.ts";
 import { getFinService } from "./finService.ts";
+import { getAdapter, DEFAULT_WORKSPACE } from "../lib/serviceAdapter.ts";
 import type {
   Account, AccountingPeriod, JournalEntry, VendorInvoice, APPayment,
   BankAccount, BankReconciliation,
 } from "./types.ts";
 
-const WS = "meridian-ventures";
-
-let _adapter: IndexedDbAdapter | null = null;
+const WS = DEFAULT_WORKSPACE;
 
 export function finService() {
-  if (!_adapter) _adapter = new IndexedDbAdapter();
-  return getFinService(_adapter, WS);
+  return getFinService(getAdapter(), WS);
 }
 
 type AsyncState<T> = { data: T; loading: boolean; error: string | null };

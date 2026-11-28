@@ -5,7 +5,7 @@ import {
   Legend, ResponsiveContainer, ReferenceLine,
 } from "recharts";
 import { useEntities, useForecasts, useForecastLines, budService } from "../hooks.ts";
-import { IndexedDbAdapter } from "../../integrations/service/storage.ts";
+import { getAdapter } from "../../lib/serviceAdapter.ts";
 import type { ArLease } from "../../ar/engine/types.ts";
 import type { VendorInvoice } from "../../fin/types.ts";
 import { properties } from "../../rental-os/data.ts";
@@ -112,7 +112,7 @@ export function ForecastPage() {
       await budService().deleteForecastsForEntityFY(entityId, fiscalYear);
 
       // Load AR leases from IndexedDB
-      const adapter = new IndexedDbAdapter();
+      const adapter = getAdapter();
       const allLeases = await adapter.getByIndex<ArLease>("ar_leases", "workspaceId", WS);
 
       // Map entity properties

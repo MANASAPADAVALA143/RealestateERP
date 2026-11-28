@@ -116,6 +116,21 @@ import { ForecastPage } from "@/bud/ui/ForecastPage";
 import { ConsolPLPage, ConsolBSPage, ConsolTBPage } from "@/bud/ui/ConsolidationPages";
 import { ICPage } from "@/bud/ui/ICPage";
 import { VariancePage } from "@/bud/ui/VariancePage";
+import { useAuth } from "@/lib/AuthContext.tsx";
+import { LoginPage } from "@/lib/LoginPage.tsx";
+
+function AuthGuard({ children }: { children: React.ReactNode }) {
+  const { session, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F8F6F0]">
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#C79A2B] border-t-transparent" />
+      </div>
+    );
+  }
+  if (!session) return <LoginPage />;
+  return <>{children}</>;
+}
 
 function InvoiceDetailRoute() {
   const { id } = useParams<{ id: string }>();
@@ -130,6 +145,7 @@ function JournalDetailRoute() {
 export default function App() {
   return (
     <BrowserRouter>
+      <AuthGuard>
       <Routes>
         <Route element={<AppShell />}>
           <Route path="/" element={<DashboardPage />} />
@@ -303,6 +319,7 @@ export default function App() {
         <Route path="/estate" element={<EstateLandingPage />} />
         <Route path="/estate/login" element={<EstateLoginPage />} />
       </Routes>
+      </AuthGuard>
     </BrowserRouter>
   );
 }

@@ -1,4 +1,4 @@
-import type { IndexedDbAdapter } from "../integrations/service/storage.ts";
+import type { StorageAdapter } from "../integrations/service/storage.ts";
 import type { JournalEntry, Account } from "../fin/types.ts";
 import { properties } from "../rental-os/data.ts";
 
@@ -77,7 +77,7 @@ function buildPropertyEntityMap(): Map<string, string> {
 // ─── Main computation ─────────────────────────────────────────────────────────
 
 export async function computeConsolidation(
-  adapter: IndexedDbAdapter,
+  adapter: StorageAdapter,
   workspaceId: string,
   entityIds: string[],   // empty = all entities
   startDate: string,     // YYYY-MM-DD inclusive

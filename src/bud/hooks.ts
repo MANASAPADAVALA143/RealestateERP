@@ -1,16 +1,13 @@
 import { useState, useEffect, useCallback } from "react";
-import { IndexedDbAdapter } from "../integrations/service/storage.ts";
 import { getBudService } from "./budService.ts";
 import { computeVariance, type VarianceSummary } from "./varianceEngine.ts";
+import { getAdapter, DEFAULT_WORKSPACE } from "../lib/serviceAdapter.ts";
 import type { LegalEntity, Budget, BudgetLine, Forecast, ForecastLine, ICTransaction, ICElimination } from "./types.ts";
 
-const WS = "meridian-ventures";
-
-let _adapter: IndexedDbAdapter | null = null;
+const WS = DEFAULT_WORKSPACE;
 
 export function budService() {
-  if (!_adapter) _adapter = new IndexedDbAdapter();
-  return getBudService(_adapter, WS);
+  return getBudService(getAdapter(), WS);
 }
 
 type AsyncState<T> = { data: T; loading: boolean; error: string | null };
@@ -81,14 +78,11 @@ export function useEliminations() {
   return useBudCollection<ICElimination[]>(() => budService().listEliminations(), []);
 }
 
-const WS_CONST = "meridian-ventures";
-
 export function useVariance(entityId: string | undefined, fiscalYear: number, propertyIds: string[]) {
   return useBudCollection<VarianceSummary | null>(
     async () => {
       if (!entityId) return null;
-      if (!_adapter) _adapter = new IndexedDbAdapter();
-      return computeVariance(_adapter, WS_CONST, entityId, fiscalYear, new Set(propertyIds));
+      return computeVariance(getAdapter(), WS, entityId, fiscalYear, new Set(propertyIds));
     },
     [entityId, fiscalYear, propertyIds.join(",")],
   );

@@ -1,16 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { IndexedDbAdapter } from "../integrations/service/storage.ts";
 import { runAlertScan, dismissAlert, resolveAlert, getActiveAlerts } from "./alertEngine.ts";
+import { getAdapter, DEFAULT_WORKSPACE } from "../lib/serviceAdapter.ts";
 import type { Alert, AlertModule, AlertSeverity } from "./types.ts";
 
-const WS = "meridian-ventures";
+const WS = DEFAULT_WORKSPACE;
 const SCAN_SESSION_KEY = "alertScanDone";
 
-let _adapter: IndexedDbAdapter | null = null;
-function db(): IndexedDbAdapter {
-  if (!_adapter) _adapter = new IndexedDbAdapter();
-  return _adapter;
-}
+function db() { return getAdapter(); }
 
 export interface UseAlertsResult {
   alerts: Alert[];

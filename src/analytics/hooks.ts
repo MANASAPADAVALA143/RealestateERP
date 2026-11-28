@@ -1,18 +1,12 @@
 import { useState, useEffect } from "react";
-import { IndexedDbAdapter } from "../integrations/service/storage.ts";
 import { getFinService } from "../fin/finService.ts";
 import { OpsService } from "../ops/opsService.ts";
+import { getAdapter, DEFAULT_WORKSPACE } from "../lib/serviceAdapter.ts";
 
-const WS = "meridian-ventures";
+const WS = DEFAULT_WORKSPACE;
 
-let _adapter: IndexedDbAdapter | null = null;
-function db(): IndexedDbAdapter {
-  if (!_adapter) _adapter = new IndexedDbAdapter();
-  return _adapter;
-}
-
-export function finSvc() { return getFinService(db(), WS); }
-export function opsSvc() { return new OpsService(db(), WS); }
+export function finSvc() { return getFinService(getAdapter(), WS); }
+export function opsSvc() { return new OpsService(getAdapter(), WS); }
 
 // ── AR Aging ──────────────────────────────────────────────────────────────────
 export interface AgingBucket { bucket: string; count: number; amount: number }
@@ -22,7 +16,7 @@ export function useArAging() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    db().getAll("ar_invoices").then((invoices: any[]) => {
+    getAdapter().getAll("ar_invoices").then((invoices: any[]) => {
       const today = new Date();
       const buckets: Record<string, AgingBucket> = {
         "0-30":  { bucket: "0-30 days",  count: 0, amount: 0 },
@@ -57,7 +51,7 @@ export function useRevExpTrend() {
   useEffect(() => {
     (async () => {
       try {
-        const journals: any[] = await db().getAll("fin_journals");
+        const journals: any[] = await getAdapter().getAll("fin_journals");
         const map: Record<string, { revenue: number; expenses: number }> = {};
         (journals || [])
           .filter((j) => j.workspaceId === WS && j.status === "Posted")
@@ -95,7 +89,7 @@ export function useOccupancy() {
   useEffect(() => {
     (async () => {
       try {
-        const allLeases: any[] = (await db().getAll("ar_leases")) ?? [];
+        const allLeases: any[] = (await getAdapter().getAll("ar_leases")) ?? [];
         const wsLeases = allLeases.filter((l) => l.workspaceId === WS);
         const today = new Date().toISOString().slice(0, 10);
         const soon = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
@@ -128,7 +122,7 @@ export function useMaintCost() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    db().getAll("ops_costs").then((costs: any[]) => {
+    getAdapter().getAll("ops_costs").then((costs: any[]) => {
       const map: Record<string, number> = {};
       (costs || [])
         .filter((c) => c.workspaceId === WS)
@@ -172,13 +166,13 @@ export function useExecKPIs() {
       try {
         const today = new Date().toISOString().slice(0, 10);
         const [payments, invoices, finInvoices, journals, workOrders, pos, leases] = await Promise.all([
-          db().getAll("ar_payments"),
-          db().getAll("ar_invoices"),
-          db().getAll("fin_vendor_invoices"),
-          db().getAll("fin_journals"),
-          db().getAll("ops_work_orders"),
-          db().getAll("ops_purchase_orders"),
-          db().getAll("ar_leases"),
+          getAdapter().getAll("ar_payments"),
+          getAdapter().getAll("ar_invoices"),
+          getAdapter().getAll("fin_vendor_invoices"),
+          getAdapter().getAll("fin_journals"),
+          getAdapter().getAll("ops_work_orders"),
+          getAdapter().getAll("ops_purchase_orders"),
+          getAdapter().getAll("ar_leases"),
         ]);
 
         const totalRentCollected = (payments || [])
