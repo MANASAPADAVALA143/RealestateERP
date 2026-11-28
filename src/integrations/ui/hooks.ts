@@ -1,8 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { IntegrationService, type Tenant, type TenantSettings } from "../service/service.ts";
 import { IndexedDbAdapter, MemoryAdapter } from "../service/storage.ts";
+import { SupabaseAdapter } from "../service/supabaseAdapter.ts";
 
 function createService(): IntegrationService {
+  const url = import.meta.env.VITE_SUPABASE_URL;
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  if (url && key) return new IntegrationService(new SupabaseAdapter(url, key));
   if (typeof indexedDB === "undefined") return new IntegrationService(new MemoryAdapter());
   return new IntegrationService(new IndexedDbAdapter());
 }
