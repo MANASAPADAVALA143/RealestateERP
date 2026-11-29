@@ -1,9 +1,15 @@
 import { useState } from "react";
-import { integrationService, useAsync, useWorkspace } from "@/integrations/ui/hooks";
+import { getIntegrationService, useAsync, useWorkspace } from "@/integrations/ui/hooks";
 import { ArService } from "@/ar/service/arService";
 import type { ArBook } from "@/ar/engine/types";
 
-export const arService = new ArService(integrationService);
+let _arService: ArService | null = null;
+export const arService: ArService = new Proxy({} as ArService, {
+  get(_t, prop) {
+    if (!_arService) _arService = new ArService(getIntegrationService());
+    return (_arService as unknown as Record<string, unknown>)[prop as string];
+  },
+});
 
 export function today(): string {
   return new Date().toISOString().slice(0, 10);
