@@ -3,9 +3,6 @@ import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "./supabase.ts";
 import { registerSupabaseClient } from "./serviceAdapter.ts";
 
-// Register client once at module load so all service hooks get the same instance
-registerSupabaseClient(supabase);
-
 interface AuthContextValue {
   session: Session | null;
   user: User | null;
@@ -25,6 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    registerSupabaseClient(supabase);
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
       setLoading(false);
