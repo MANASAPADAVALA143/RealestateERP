@@ -3,8 +3,7 @@ import { OpsService } from "./opsService.ts";
 import { getAdapter, DEFAULT_WORKSPACE } from "../lib/serviceAdapter.ts";
 import type {
   MaintRequest, WorkOrder, PmSchedule, FacilityAsset,
-  Vendor, VendorCategory, VendorStatus, OpsId,
-  VendorContract, PurchaseRequisition, Quotation,
+  Vendor, VendorContract, PurchaseRequisition, Quotation,
   PurchaseOrder, GoodsReceipt, OpsCost,
 } from "./types.ts";
 
