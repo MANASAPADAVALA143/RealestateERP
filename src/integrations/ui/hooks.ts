@@ -11,7 +11,17 @@ function createService(): IntegrationService {
   return new IntegrationService(new IndexedDbAdapter());
 }
 
-export const integrationService = createService();
+let _integrationService: IntegrationService | null = null;
+export function getIntegrationService(): IntegrationService {
+  if (!_integrationService) _integrationService = createService();
+  return _integrationService;
+}
+// Lazy proxy so existing callers still work without change
+export const integrationService: IntegrationService = new Proxy({} as IntegrationService, {
+  get(_t, prop) {
+    return (getIntegrationService() as unknown as Record<string, unknown>)[prop as string];
+  },
+});
 
 export function useVersion(): number {
   return useSyncExternalStore(
