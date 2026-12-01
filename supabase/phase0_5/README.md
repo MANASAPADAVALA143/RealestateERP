@@ -14,6 +14,7 @@ no `on_auth_user_created` trigger.
 4. Approve and run `03_functions_and_policies.sql` alone. Checkpoint: smoke tests (login, save, invoice, workspace access).
 5. Approve and run `05_invite_only_membership.sql` and `06_provision_member.sql` (swap the rehearsal guard for the production guard first),
    then provision the first owner with `estatecfo.provision_member(...)`.
+   Run `07_membership_audit.sql` before any membership is granted, so the first grant is logged.
 6. In Supabase Auth, turn off public signups and use administrator invitations. Re-check Data API settings: exposed schemas stay
    `public` and `graphql_public`; "Automatically expose new tables" stays OFF.
 7. Record smoke test evidence.
@@ -26,7 +27,8 @@ Rollback: `04_rollback.sql` (reopens the known holes; data is untouched).
 - Membership is granted only through `estatecfo.provision_member()` / removed through `estatecfo.revoke_member()`,
   executable by `service_role` or the SQL Editor only, never from the browser. No service-role key belongs in frontend code.
 - Authenticated users cannot write `estatecfo.user_workspaces` directly (`05`).
-- Membership grants, role changes and revocations are written to the existing `estatecfo.audit_log` (07, pending).
+- Membership grants, role changes and revocations are written to the existing `estatecfo.audit_log` by `07_membership_audit.sql`,
+  which also makes `audit_log` append-only. Deployed `audit_log` columns were verified on rehearsal (2026-12-01); no triggers existed on it.
 
 ## Rehearsal result (estatecfo-rehearsal)
 
