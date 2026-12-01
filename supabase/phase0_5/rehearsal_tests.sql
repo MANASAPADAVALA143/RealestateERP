@@ -8,7 +8,8 @@
 --   owner, accountant:    ws1 reads=1, ws2 reads=0, null-ws reads=0; ws1 writes and RPCs OK;
 --                         ws2 writes/RPCs DENIED; X1/X3 "record belongs to a different workspace"; X6 unbalanced DENIED
 --   viewer:               ws1 reads=1; ws1 writes/RPCs DENIED (read-only); ws2 writes/RPCs OK (owner there)
---   everyone:             W3 (null workspace) DENIED, W7 (membership insert) DENIED
+--   unassigned (valid login, no membership): every read 0 or DENIED, every write/RPC DENIED
+--   everyone:             W3 (null workspace) DENIED, W7 and W8 (membership self-grant) DENIED
 
 -- ============ Section 1: seed (rehearsal) ============
 begin;
@@ -81,6 +82,7 @@ begin
       ('owner',      '50483d13-ef65-4094-bba5-018ad7054336'),
       ('accountant', 'd14af46d-0943-4a62-9c50-d18b190fb1f5'),
       ('viewer',     'e03768e5-f7b9-4575-9734-236d4b3861b9'),
+      ('unassigned', '00000000-0000-4000-8000-0000000000aa'),
       ('anon',       null::text)
     ) as v(label, uid)
   loop
@@ -97,6 +99,10 @@ begin
     rep := concat(rep, 'R2 read ws2 records: ', rt_test.cnt($q$select * from public.estatecfo_records where workspace_id = 'rehearsal-ws-2'$q$), E'\n');
     rep := concat(rep, 'R3 read null-ws records: ', rt_test.cnt($q$select * from public.estatecfo_records where workspace_id is null$q$), E'\n');
     rep := concat(rep, 'R4 read memberships: ', rt_test.cnt($q$select * from public.user_workspaces$q$), E'\n');
+    rep := concat(rep, 'R5 read estatecfo.workspaces: ', rt_test.cnt($q$select * from estatecfo.workspaces$q$), E'\n');
+    rep := concat(rep, 'R6 read estatecfo.connectors: ', rt_test.cnt($q$select * from estatecfo.connectors$q$), E'\n');
+    rep := concat(rep, 'R7 read estatecfo.user_workspaces: ', rt_test.cnt($q$select * from estatecfo.user_workspaces$q$), E'\n');
+    rep := concat(rep, 'R8 read estatecfo.audit_log: ', rt_test.cnt($q$select * from estatecfo.audit_log$q$), E'\n');
     rep := concat(rep, 'W1 insert ws1: ', rt_test.try($q$insert into public.estatecfo_records (store_name, id, workspace_id, data) values ('ar_invoices', 'rt-t-ins1', 'meridian-ventures', '{}')$q$), E'\n');
     rep := concat(rep, 'W2 insert ws2: ', rt_test.try($q$insert into public.estatecfo_records (store_name, id, workspace_id, data) values ('ar_invoices', 'rt-t-ins2', 'rehearsal-ws-2', '{}')$q$), E'\n');
     rep := concat(rep, 'W3 insert null-ws: ', rt_test.try($q$insert into public.estatecfo_records (store_name, id, workspace_id, data) values ('ar_invoices', 'rt-t-ins3', null, '{}')$q$), E'\n');
@@ -104,6 +110,7 @@ begin
     rep := concat(rep, 'W5 update ws2 record: ', rt_test.try($q$update public.estatecfo_records set data = '{"amount": 5}' where id = 'rt-inv-ws2'$q$), E'\n');
     rep := concat(rep, 'W6 delete ws1 record: ', rt_test.try($q$delete from public.estatecfo_records where id = 'rt-inv-ws1'$q$), E'\n');
     rep := concat(rep, 'W7 insert membership: ', rt_test.try($q$insert into public.user_workspaces (user_id, workspace_id, role) values (auth.uid(), 'rehearsal-ws-2', 'owner')$q$), E'\n');
+    rep := concat(rep, 'W8 self-grant estatecfo membership: ', rt_test.try($q$insert into estatecfo.user_workspaces (user_id, workspace_id, role) values (auth.uid(), 'meridian-ventures', 'owner')$q$), E'\n');
     rep := concat(rep, 'F1 next_sequence ws1: ', rt_test.try($q$select public.next_sequence('meridian-ventures', 'invoice', 'INV')$q$), E'\n');
     rep := concat(rep, 'F2 next_sequence ws2: ', rt_test.try($q$select public.next_sequence('rehearsal-ws-2', 'invoice', 'INV')$q$), E'\n');
     rep := concat(rep, 'F3 upsert ws1: ', rt_test.try($q$select public.upsert_record('ar_invoices', 'rt-t-up1', 'meridian-ventures', '{}'::jsonb)$q$), E'\n');

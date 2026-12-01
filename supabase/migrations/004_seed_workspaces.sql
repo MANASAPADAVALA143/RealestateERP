@@ -1,18 +1,13 @@
 -- 004_seed_workspaces.sql
--- Seed the default workspace so the app works immediately after sign-up.
--- The trigger below auto-assigns every new user to meridian-ventures as owner.
+-- DEPRECATED (Phase 0.5, decision D2: invite-only).
+-- This file used to create a trigger that made every new signup an owner of meridian-ventures.
+-- New users now receive no workspace access; membership is granted by an administrator
+-- via estatecfo.provision_member() (see supabase/phase0_5/06_provision_member.sql).
+-- Production has no on_auth_user_created trigger (verified 2026-12-01).
 
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER AS $$
 BEGIN
-  INSERT INTO public.user_workspaces (user_id, workspace_id, role)
-  VALUES (NEW.id, 'meridian-ventures', 'owner')
-  ON CONFLICT (user_id, workspace_id) DO NOTHING;
   RETURN NEW;
 END;
 $$;
-
-DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
-CREATE TRIGGER on_auth_user_created
-  AFTER INSERT ON auth.users
-  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
