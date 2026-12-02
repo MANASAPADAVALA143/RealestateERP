@@ -39,6 +39,10 @@ Rollback: `04_rollback.sql` (reopens the known holes; data is untouched).
 - Users cannot write `public.user_workspaces`.
 - Invoice, credit note, payment, journal and bank reconciliation RPCs work for writers; unbalanced journals are rejected.
 
+## Acceptance
+
+See `ACCEPTANCE_REPORT.md` (VERIFIED / CODE-REVIEWED / OUTSTANDING). Lifecycle harness: `08_lifecycle_tests.sql` (rehearsal only; requires scripts 05–07 applied).
+
 ## Open items (not changed by these scripts)
 
 - Policy `uw_insert` on `estatecfo.user_workspaces` lets any workspace admin insert any role (including owner). Not reachable today
