@@ -1,8 +1,9 @@
-# Car Rental OS — M2 Scope Draft (NOT AUTHORISED)
+# Car Rental OS — M2 Scope Draft (FROZEN / NOT AUTHORISED)
 
-**Status:** Planning only — **do not implement** until explicit approval  
-**Depends on:** M1 technical acceptance (`docs/car-rental-os/M1_ACCEPTANCE.md`)  
-**Model:** Fixed monthly owner rent remains; **revenue sharing still out of first-release scope**
+**Status:** **FROZEN** — planning only; **do not implement** until explicit written approval  
+**Depends on:** M1 **CLOSED** (`docs/car-rental-os/M1_ACCEPTANCE.md`)  
+**Model:** Fixed monthly owner rent remains; **revenue sharing still out of first-release scope**  
+**Explicitly out of bounds until approval:** bookings, customer KYC, customer rental agreements, customer billing, deposits, handover/return workflows
 
 ## Intent
 
