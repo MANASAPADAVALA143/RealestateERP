@@ -63,6 +63,16 @@ import { ValidationPage } from "@/integrations/pages/ValidationPage";
 import { YardiPage } from "@/integrations/pages/YardiPage";
 import { RentalOsShell } from "@/rental-os/RentalOsShell";
 import { CommandCentrePage } from "@/rental-os/pages/CommandCentrePage";
+import { CarRentalOsShell } from "@/car-rental-os/CarRentalOsShell";
+import { CarRentalCommandCentrePage } from "@/car-rental-os/pages/CommandCentrePage";
+import { OwnersPage as CarOwnersPage } from "@/car-rental-os/pages/OwnersPage";
+import { VehiclesPage as CarVehiclesPage } from "@/car-rental-os/pages/VehiclesPage";
+import { AgreementsPage as CarAgreementsPage } from "@/car-rental-os/pages/AgreementsPage";
+import { SettlementsPage as CarSettlementsPage } from "@/car-rental-os/pages/SettlementsPage";
+import { ProfitabilityPage as CarProfitabilityPage } from "@/car-rental-os/pages/ProfitabilityPage";
+import { ExpensesPage as CarExpensesPage } from "@/car-rental-os/pages/ExpensesPage";
+import { FinanceDashboardPage as CarFinanceDashboardPage } from "@/car-rental-os/pages/FinanceDashboardPage";
+import { DocumentsPage as CarDocumentsPage } from "@/car-rental-os/pages/DocumentsPage";
 import { MaintenanceDashboard } from "@/ops/ui/MaintenanceDashboard";
 import { MaintenanceRequestsPage, NewMaintenanceRequestPage } from "@/ops/ui/MaintenanceRequestsPage";
 import { WorkOrdersPage, NewWorkOrderPage } from "@/ops/ui/WorkOrdersPage";
@@ -315,6 +325,18 @@ export default function App() {
           <Route path="deposits/refunds" element={<DepositRegisterPage />} />
           <Route path="settlement" element={<TenantSettlementPage />} />
           <Route path="occupancy" element={<Navigate to="/rental-os/units" replace />} />
+        </Route>
+        {/* Car Rental OS — isolated shell (fixed owner rent). Separate from property /rental-os. */}
+        <Route path="/car-rental-os" element={<CarRentalOsShell />}>
+          <Route index element={<CarRentalCommandCentrePage />} />
+          <Route path="owners" element={<CarOwnersPage />} />
+          <Route path="vehicles" element={<CarVehiclesPage />} />
+          <Route path="agreements" element={<CarAgreementsPage />} />
+          <Route path="settlements" element={<CarSettlementsPage />} />
+          <Route path="profitability" element={<CarProfitabilityPage />} />
+          <Route path="expenses" element={<CarExpensesPage />} />
+          <Route path="finance" element={<CarFinanceDashboardPage />} />
+          <Route path="documents" element={<CarDocumentsPage />} />
         </Route>
         <Route path="/estate" element={<EstateLandingPage />} />
         <Route path="/estate/login" element={<EstateLoginPage />} />
