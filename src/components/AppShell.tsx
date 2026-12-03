@@ -35,6 +35,7 @@ import {
   Gauge,
   HardHat,
   House,
+  Car,
   Landmark,
   LayoutDashboard,
   ListChecks,
@@ -61,6 +62,7 @@ const groups: { label: string; items: { to: string; label: string; icon: Compone
       { to: "/actions", label: "Action Centre", icon: ListChecks },
       { to: "/companies", label: "Companies", icon: Building2 },
       { to: "/rentals", label: "Rentals", icon: House },
+      { to: "/car-rental-os", label: "Car Rental OS", icon: Car },
     ],
   },
   {
