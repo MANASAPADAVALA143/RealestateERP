@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Car,
@@ -36,6 +37,7 @@ import {
 import { useCarRentalStore } from "../hooks";
 import {
   DemoModeBadge,
+  DetailPopup,
   HoldBanner,
   InrFleetCaveatNote,
   KpiTile,
@@ -50,8 +52,17 @@ const TEAL = "#00D4AA";
 const GOLD = "#C79A2B";
 const PIE_COLORS = [TEAL, GOLD, "#3B82F6", "#F43F5E", "#94A3B8"];
 
+type DetailState = {
+  title: string;
+  subtitle?: string;
+  fields: { label: string; value: string }[];
+  href?: string;
+  hrefLabel?: string;
+} | null;
+
 export function CarRentalCommandCentrePage() {
   const { snap, store } = useCarRentalStore();
+  const [detail, setDetail] = useState<DetailState>(null);
   const kpis = computeDashboardKpis(snap);
   const companyFleet = snap.vehicles.filter((v) => v.ownershipType === "CompanyOwned" && v.currency === "INR");
   const fleetIds = new Set(companyFleet.map((v) => v.id));
@@ -234,7 +245,25 @@ export function CarRentalCommandCentrePage() {
               </thead>
               <tbody>
                 {profitRows.map((r) => (
-                  <tr key={r.vehicleId} className="border-b border-navy/5">
+                  <tr
+                    key={r.vehicleId}
+                    className="cursor-pointer border-b border-navy/5 transition hover:bg-[#F8F6F0]"
+                    onClick={() =>
+                      setDetail({
+                        title: r.vehicleCode,
+                        subtitle: r.registrationNumber,
+                        fields: [
+                          { label: "Period", value: kpis.period },
+                          { label: "Revenue", value: formatMoney(r.income, "INR") },
+                          { label: "Operating expenses", value: formatMoney(r.expenses, "INR") },
+                          { label: "Contribution", value: formatMoney(r.contribution, "INR") },
+                          { label: "Owner rent", value: formatMoney(r.ownerRent, "INR") },
+                        ],
+                        href: `/car-rental-os/vehicles/${r.vehicleId}`,
+                        hrefLabel: "Open vehicle",
+                      })
+                    }
+                  >
                     <td className="py-2.5 pr-2">
                       <div className="font-medium text-navy">{r.vehicleCode}</div>
                       <div className="text-xs text-navy/45">{r.registrationNumber}</div>
@@ -251,10 +280,28 @@ export function CarRentalCommandCentrePage() {
           </div>
         </Panel>
 
-        <Panel title="Recent rentals" subtitle="Active & pending agreement demos" action={<Link className="text-sm font-medium text-[#C79A2B]" to="/car-rental-os/vehicles">Fleet <ArrowRight className="inline h-3 w-3" /></Link>}>
+        <Panel title="Recent rentals" subtitle="Active & pending agreement demos · click a row for details" action={<Link className="text-sm font-medium text-[#C79A2B]" to="/car-rental-os/vehicles">Fleet <ArrowRight className="inline h-3 w-3" /></Link>}>
           <ul className="space-y-2">
             {rentals.slice(0, 6).map((r) => (
-              <li key={r.id} className="flex items-center justify-between gap-3 rounded-xl border border-navy/10 px-3 py-2.5">
+              <li
+                key={r.id}
+                className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-navy/10 px-3 py-2.5 transition hover:border-[#C79A2B]/40 hover:bg-[#F8F6F0]"
+                onClick={() =>
+                  setDetail({
+                    title: r.customerName,
+                    subtitle: vehicleLabel(r.vehicleId),
+                    fields: [
+                      { label: "Status", value: r.status },
+                      { label: "Start", value: r.startDate },
+                      { label: "End", value: r.endDate },
+                      { label: "Monthly rate", value: formatMoney(r.monthlyRate, r.currency) },
+                      { label: "Vehicle", value: vehicleLabel(r.vehicleId) },
+                    ],
+                    href: `/car-rental-os/vehicles/${r.vehicleId}`,
+                    hrefLabel: "Open vehicle",
+                  })
+                }
+              >
                 <div>
                   <p className="font-medium text-navy">{r.customerName}</p>
                   <p className="text-xs text-navy/50">{vehicleLabel(r.vehicleId)} · {r.startDate} → {r.endDate}</p>
@@ -270,10 +317,27 @@ export function CarRentalCommandCentrePage() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Panel title="Collections & receivables" subtitle="Open customer balances">
+        <Panel title="Collections & receivables" subtitle="Open customer balances · click for details">
           <ul className="space-y-2">
             {receivables.slice(0, 5).map((r) => (
-              <li key={r.id} className="flex items-center justify-between rounded-xl border border-navy/10 px-3 py-2 text-sm">
+              <li
+                key={r.id}
+                className="flex cursor-pointer items-center justify-between rounded-xl border border-navy/10 px-3 py-2 text-sm transition hover:border-[#C79A2B]/40 hover:bg-[#F8F6F0]"
+                onClick={() =>
+                  setDetail({
+                    title: r.customerName,
+                    subtitle: r.invoiceRef,
+                    fields: [
+                      { label: "Status", value: r.status },
+                      { label: "Amount", value: formatMoney(r.amount, r.currency) },
+                      { label: "Due date", value: r.dueDate },
+                      { label: "Vehicle", value: vehicleLabel(r.vehicleId) },
+                    ],
+                    href: "/car-rental-os/accounts-receivable",
+                    hrefLabel: "Open accounts receivable",
+                  })
+                }
+              >
                 <div>
                   <p className="font-medium text-navy">{r.customerName}</p>
                   <p className="text-xs text-navy/45">{r.invoiceRef} · due {r.dueDate}</p>
@@ -290,10 +354,28 @@ export function CarRentalCommandCentrePage() {
           </Link>
         </Panel>
 
-        <Panel title="Insurance & RC watch" subtitle="Upcoming expiries">
+        <Panel title="Insurance & RC watch" subtitle="Upcoming expiries · click for details">
           <ul className="space-y-2 text-sm">
             {insuranceSoon.map((v) => (
-              <li key={v.id} className="flex items-start gap-2 rounded-xl border border-amber-200/80 bg-amber-50/50 px-3 py-2">
+              <li
+                key={v.id}
+                className="flex cursor-pointer items-start gap-2 rounded-xl border border-amber-200/80 bg-amber-50/50 px-3 py-2 transition hover:border-amber-300"
+                onClick={() =>
+                  setDetail({
+                    title: v.registrationNumber,
+                    subtitle: `${v.make} ${v.model}`,
+                    fields: [
+                      { label: "Code", value: v.code },
+                      { label: "Status", value: v.status },
+                      { label: "Insurance expiry", value: v.insuranceExpiry },
+                      { label: "RC expiry", value: v.rcExpiry },
+                      { label: "Odometer", value: `${v.odometerKm.toLocaleString("en-IN")} km` },
+                    ],
+                    href: `/car-rental-os/vehicles/${v.id}`,
+                    hrefLabel: "Open vehicle",
+                  })
+                }
+              >
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                 <div>
                   <p className="font-medium text-navy">{v.registrationNumber}</p>
@@ -304,19 +386,54 @@ export function CarRentalCommandCentrePage() {
           </ul>
         </Panel>
 
-        <Panel title="Maintenance alerts" subtitle="Service due / in workshop">
+        <Panel title="Maintenance alerts" subtitle="Service due / in workshop · click for details">
           <ul className="space-y-2 text-sm">
             {companyFleet
               .filter((v) => v.status === "Maintenance")
               .slice(0, 3)
               .map((v) => (
-                <li key={v.id} className="flex items-center justify-between rounded-xl border border-navy/10 px-3 py-2">
+                <li
+                  key={v.id}
+                  className="flex cursor-pointer items-center justify-between rounded-xl border border-navy/10 px-3 py-2 transition hover:border-[#C79A2B]/40 hover:bg-[#F8F6F0]"
+                  onClick={() =>
+                    setDetail({
+                      title: v.code,
+                      subtitle: v.registrationNumber,
+                      fields: [
+                        { label: "Status", value: v.status },
+                        { label: "Make / model", value: `${v.make} ${v.model}` },
+                        { label: "Last service", value: v.lastServiceDate || "—" },
+                        { label: "Next service due", value: v.nextServiceDue || "—" },
+                        { label: "Odometer", value: `${v.odometerKm.toLocaleString("en-IN")} km` },
+                      ],
+                      href: `/car-rental-os/vehicles/${v.id}`,
+                      hrefLabel: "Open vehicle",
+                    })
+                  }
+                >
                   <span className="font-medium text-navy">{v.code}</span>
                   <StatusPill status="Maintenance" />
                 </li>
               ))}
             {serviceDue.map((v) => (
-              <li key={`svc-${v.id}`} className="rounded-xl border border-navy/10 px-3 py-2">
+              <li
+                key={`svc-${v.id}`}
+                className="cursor-pointer rounded-xl border border-navy/10 px-3 py-2 transition hover:border-[#C79A2B]/40 hover:bg-[#F8F6F0]"
+                onClick={() =>
+                  setDetail({
+                    title: v.registrationNumber,
+                    subtitle: "Service due",
+                    fields: [
+                      { label: "Code", value: v.code },
+                      { label: "Next service due", value: v.nextServiceDue || "—" },
+                      { label: "Last service", value: v.lastServiceDate || "—" },
+                      { label: "Status", value: v.status },
+                    ],
+                    href: `/car-rental-os/vehicles/${v.id}`,
+                    hrefLabel: "Open vehicle",
+                  })
+                }
+              >
                 <p className="font-medium text-navy">{v.registrationNumber}</p>
                 <p className="text-xs text-navy/50">Next service {v.nextServiceDue}</p>
               </li>
@@ -354,6 +471,16 @@ export function CarRentalCommandCentrePage() {
           })}
         </div>
       </Panel>
+
+      <DetailPopup
+        open={!!detail}
+        title={detail?.title ?? ""}
+        subtitle={detail?.subtitle}
+        fields={detail?.fields ?? []}
+        href={detail?.href}
+        hrefLabel={detail?.hrefLabel}
+        onClose={() => setDetail(null)}
+      />
     </div>
   );
 }
