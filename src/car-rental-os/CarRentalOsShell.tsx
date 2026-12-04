@@ -16,6 +16,12 @@ import {
   Wrench,
   CalendarDays,
   Contact,
+  Receipt,
+  HandCoins,
+  Bell,
+  ScrollText,
+  Bot,
+  CircleDollarSign,
 } from "lucide-react";
 import { useCarRentalStore } from "./hooks";
 import { MigrationConfirmDialog } from "./ui";
@@ -58,6 +64,12 @@ const navGroups: NavGroup[] = [
       { to: `${BASE}/finance`, label: "Finance Overview", icon: Landmark },
       { to: `${BASE}/profitability`, label: "Vehicle Profitability", icon: PieChart },
       { to: `${BASE}/expenses`, label: "Vehicle Expenses", icon: Wrench },
+      { to: `${BASE}/rental-billing`, label: "Rental Billing", icon: Receipt, tag: "new" },
+      { to: `${BASE}/accounts-receivable`, label: "Accounts Receivable", icon: CircleDollarSign, tag: "new" },
+      { to: `${BASE}/collections`, label: "Collections", icon: HandCoins, tag: "new" },
+      { to: `${BASE}/customer-statements`, label: "Customer Statements", icon: ScrollText, tag: "new" },
+      { to: `${BASE}/notifications`, label: "Notifications", icon: Bell, tag: "new" },
+      { to: `${BASE}/receivables-agent`, label: "Collections Agent", icon: Bot, tag: "new" },
       { to: `${BASE}/invoice-intelligence`, label: "Invoice Intelligence", icon: ScanLine, tag: "new" },
     ],
   },
@@ -93,6 +105,12 @@ function resolveTitle(pathname: string): { title: string; section: string } {
     [`${BASE}/profitability`]: { title: "Vehicle Profitability", section: "Finance" },
     [`${BASE}/expenses`]: { title: "Vehicle Expenses", section: "Finance" },
     [`${BASE}/finance`]: { title: "Finance Overview", section: "Finance" },
+    [`${BASE}/rental-billing`]: { title: "Rental Billing", section: "Finance" },
+    [`${BASE}/accounts-receivable`]: { title: "Accounts Receivable", section: "Finance" },
+    [`${BASE}/collections`]: { title: "Collections", section: "Finance" },
+    [`${BASE}/customer-statements`]: { title: "Customer Statements", section: "Finance" },
+    [`${BASE}/notifications`]: { title: "Notifications", section: "Finance" },
+    [`${BASE}/receivables-agent`]: { title: "Collections Agent", section: "Finance" },
     [`${BASE}/documents`]: { title: "Document Centre", section: "Documents" },
     [`${BASE}/invoice-intelligence`]: { title: "Invoice Intelligence", section: "Finance" },
   };
@@ -115,7 +133,9 @@ export function CarRentalOsShell() {
         ? `${BASE}/customers`
         : location.pathname.startsWith(`${BASE}/rental-agreements/`)
           ? `${BASE}/rental-agreements`
-          : location.pathname,
+          : location.pathname.startsWith(`${BASE}/rental-billing/`)
+            ? `${BASE}/rental-billing`
+            : location.pathname,
   );
 
   useEffect(() => {

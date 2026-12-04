@@ -1,4 +1,5 @@
 import { buildSeedInvoiceExtractions } from "./invoice-extraction.ts";
+import { buildPhaseFSeed } from "./phase-f-seed.ts";
 import {
   DEFAULT_COMPANY,
   defaultAdditionalTerms,
@@ -31,6 +32,8 @@ import type {
   VehicleIncomeEntry,
   VehicleStatus,
 } from "./types";
+/** Phase F billing period — separate from March P&L baseline. */
+export { PHASE_F_BILLING_PERIOD, PHASE_F_AS_OF_DATE } from "./billing.ts";
 
 function seedBookingPrice(dailyRate: number, startDate: string, endDate: string) {
   const a = Date.parse(`${startDate}T00:00:00Z`);
@@ -637,6 +640,12 @@ export function createSeedSnapshot(workspaceId = WS): CarRentalStoreSnapshot {
   const bookings = buildBookings(workspaceId, companyVehicles, customers, activeRentals);
   const rentalAgreements = buildRentalAgreements(workspaceId, bookings, customers, companyVehicles);
   const invoiceExtractions = buildSeedInvoiceExtractions(workspaceId, companyVehicles);
+  const phaseF = buildPhaseFSeed({
+    workspaceId,
+    customers,
+    vehicles: companyVehicles,
+    bookings,
+  });
 
   // --- Preserved M1 third-party appendix (not primary demo) ---
   const legacyVehicles: Vehicle[] = [
@@ -685,7 +694,7 @@ export function createSeedSnapshot(workspaceId = WS): CarRentalStoreSnapshot {
   ];
 
   return {
-    version: 6,
+    version: 7,
     workspaceId,
     owners: [
       {
@@ -786,5 +795,12 @@ export function createSeedSnapshot(workspaceId = WS): CarRentalStoreSnapshot {
     maintenanceEvents,
     rentalAgreements,
     invoiceExtractions,
+    rentalInvoices: phaseF.rentalInvoices,
+    customerPayments: phaseF.customerPayments,
+    paymentAllocations: phaseF.paymentAllocations,
+    customerNotifications: phaseF.customerNotifications,
+    notificationTemplates: phaseF.notificationTemplates,
+    customerInvoiceExtractions: phaseF.customerInvoiceExtractions,
+    collectionInvestigations: phaseF.collectionInvestigations,
   };
 }

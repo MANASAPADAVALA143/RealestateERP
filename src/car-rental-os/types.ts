@@ -383,6 +383,239 @@ export interface DemoDepositHeld {
   heldSince: string;
 }
 
+/** Phase F — customer rental billing lifecycle. */
+export type RentalInvoiceStatus =
+  | "Draft"
+  | "PendingReview"
+  | "Approved"
+  | "Issued"
+  | "PartiallyPaid"
+  | "Paid"
+  | "Overdue"
+  | "Cancelled";
+
+export type RentalInvoiceLineType =
+  | "Rental"
+  | "Extension"
+  | "ExtraKm"
+  | "LateReturn"
+  | "Fuel"
+  | "Damage"
+  | "TollParking"
+  | "Discount"
+  | "Other";
+
+export interface RentalInvoiceLineItem {
+  id: string;
+  type: RentalInvoiceLineType;
+  description: string;
+  quantity: number;
+  unitRate: number;
+  amount: number;
+}
+
+export interface RentalInvoice {
+  id: string;
+  workspaceId: string;
+  invoiceNumber: string;
+  invoiceDate: string;
+  dueDate: string;
+  billingPeriod: string; // YYYY-MM — Phase F uses 2026-12
+  customerId: string;
+  customerName: string;
+  customerGstin: string;
+  billingAddress: string;
+  vehicleId: string;
+  vehicleRegistration: string;
+  vehicleLabel: string;
+  bookingId: string | null;
+  bookingCode: string;
+  agreementId: string | null;
+  rentalStart: string;
+  rentalEnd: string;
+  lineItems: RentalInvoiceLineItem[];
+  rentalCharges: number;
+  additionalCharges: number;
+  discountAmount: number;
+  taxableAmount: number;
+  cgst: number;
+  sgst: number;
+  igst: number;
+  totalAmount: number;
+  creditAdjustments: number;
+  currency: CurrencyCode;
+  paymentTerms: string;
+  status: RentalInvoiceStatus;
+  source: "Manual" | "FromBooking" | "CustomerExtraction";
+  sourceExtractionId: string | null;
+  documentBlobKey: string | null;
+  notes: string;
+  reviewedBy: string | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type PaymentMethod = "Cash" | "BankTransfer" | "UPI" | "Card" | "Other";
+export type CustomerPaymentStatus = "Posted" | "Reversed";
+
+export interface CustomerPayment {
+  id: string;
+  workspaceId: string;
+  receiptNumber: string;
+  customerId: string;
+  customerName: string;
+  paymentDate: string;
+  amount: number;
+  currency: CurrencyCode;
+  method: PaymentMethod;
+  reference: string;
+  remarks: string;
+  status: CustomerPaymentStatus;
+  createdAt: string;
+}
+
+export interface PaymentAllocation {
+  id: string;
+  workspaceId: string;
+  paymentId: string;
+  invoiceId: string;
+  amount: number;
+  createdAt: string;
+}
+
+export type NotificationChannel = "WhatsApp" | "Email" | "InApp";
+export type NotificationDeliveryStatus =
+  | "Pending"
+  | "Queued"
+  | "SentSimulated"
+  | "FailedSimulated"
+  | "Cancelled";
+
+export type NotificationEventType =
+  | "InvoiceIssued"
+  | "DueIn3Days"
+  | "DueToday"
+  | "Overdue"
+  | "Overdue7"
+  | "Overdue15"
+  | "Overdue30"
+  | "PaymentReceived"
+  | "PartialPayment"
+  | "FullySettled"
+  | "BookingConfirmation"
+  | "AgreementExpiry";
+
+export interface CustomerNotification {
+  id: string;
+  workspaceId: string;
+  eventType: NotificationEventType;
+  channel: NotificationChannel;
+  customerId: string;
+  customerName: string;
+  recipient: string;
+  invoiceId: string | null;
+  invoiceNumber: string;
+  bookingId: string | null;
+  subject: string;
+  body: string;
+  status: NotificationDeliveryStatus;
+  retryCount: number;
+  errorDetails: string;
+  dedupeKey: string;
+  createdAt: string;
+  sentAt: string | null;
+}
+
+export interface NotificationTemplate {
+  id: string;
+  eventType: NotificationEventType;
+  channel: NotificationChannel;
+  name: string;
+  subject: string;
+  body: string;
+  enabled: boolean;
+}
+
+export type CollectionInvestigationStatus = "Open" | "Recommended" | "Approved" | "Dismissed";
+
+export interface CollectionAgentInvestigation {
+  id: string;
+  workspaceId: string;
+  customerId: string;
+  customerName: string;
+  invoiceId: string;
+  invoiceNumber: string;
+  outstanding: number;
+  dueDate: string;
+  daysOverdue: number;
+  priority: "Low" | "Medium" | "High" | "Critical";
+  reason: string;
+  evidence: string[];
+  recommendedAction: string;
+  draftWhatsApp: string;
+  draftEmail: string;
+  confidenceNote: string;
+  status: CollectionInvestigationStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Phase F — customer rental invoice extraction (separate from vendor Phase E). */
+export type CustomerInvoiceExtractionStatus =
+  | "Uploaded"
+  | "ExtractionPending"
+  | "Extracted"
+  | "NeedsReview"
+  | "Reviewed"
+  | "Approved"
+  | "Rejected";
+
+export interface CustomerInvoiceExtraction {
+  id: string;
+  workspaceId: string;
+  code: string;
+  status: CustomerInvoiceExtractionStatus;
+  sampleId: string | null;
+  fileName: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  blobKey: string | null;
+  invoiceNumber: ExtractedField<string>;
+  invoiceDate: ExtractedField<string>;
+  dueDate: ExtractedField<string>;
+  customerName: ExtractedField<string>;
+  customerPhone: ExtractedField<string>;
+  customerEmail: ExtractedField<string>;
+  customerGstin: ExtractedField<string>;
+  billingAddress: ExtractedField<string>;
+  vehicleRegistration: ExtractedField<string>;
+  bookingCode: ExtractedField<string>;
+  rentalStart: ExtractedField<string>;
+  rentalEnd: ExtractedField<string>;
+  rentalCharges: ExtractedField<number>;
+  additionalCharges: ExtractedField<number>;
+  discountAmount: ExtractedField<number>;
+  taxableAmount: ExtractedField<number>;
+  cgst: ExtractedField<number>;
+  sgst: ExtractedField<number>;
+  igst: ExtractedField<number>;
+  invoiceTotal: ExtractedField<number>;
+  matchedCustomerId: string | null;
+  matchedVehicleId: string | null;
+  matchedBookingId: string | null;
+  matchedAgreementId: string | null;
+  savedInvoiceId: string | null;
+  currency: CurrencyCode;
+  activityHistory: InvoiceExtractionActivity[];
+  createdAt: string;
+  updatedAt: string;
+  extractedAt: string | null;
+  reviewedAt: string | null;
+  approvedAt: string | null;
+}
+
 export interface CarRentalStoreSnapshot {
   /**
    * v2 = Phase B company-owned demo
@@ -390,8 +623,9 @@ export interface CarRentalStoreSnapshot {
    * v4 = December 2026 booking demo dates + status as-of alignment
    * v5 = Phase D customer rental agreements
    * v6 = Phase E invoice intelligence (simulated extraction)
+   * v7 = Phase F rental billing, AR, collections, notifications
    */
-  version: 1 | 2 | 3 | 4 | 5 | 6;
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   workspaceId: string;
   owners: VehicleOwner[];
   vehicles: Vehicle[];
@@ -400,6 +634,7 @@ export interface CarRentalStoreSnapshot {
   income: VehicleIncomeEntry[];
   settlements: OwnerSettlement[];
   activeRentals?: DemoActiveRental[];
+  /** March/legacy Phase B seed receivables — read-only display; not Phase F ledger. */
   receivables?: DemoReceivable[];
   depositsHeld?: DemoDepositHeld[];
   /** Phase C */
@@ -408,8 +643,16 @@ export interface CarRentalStoreSnapshot {
   maintenanceEvents?: MaintenanceEvent[];
   /** Phase D */
   rentalAgreements?: CustomerRentalAgreement[];
-  /** Phase E */
+  /** Phase E — vendor expense extractions */
   invoiceExtractions?: InvoiceExtractionRecord[];
+  /** Phase F */
+  rentalInvoices?: RentalInvoice[];
+  customerPayments?: CustomerPayment[];
+  paymentAllocations?: PaymentAllocation[];
+  customerNotifications?: CustomerNotification[];
+  notificationTemplates?: NotificationTemplate[];
+  customerInvoiceExtractions?: CustomerInvoiceExtraction[];
+  collectionInvestigations?: CollectionAgentInvestigation[];
 }
 
 export interface VehicleProfitabilityRow {

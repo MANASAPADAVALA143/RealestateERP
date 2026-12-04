@@ -64,11 +64,21 @@ export function Panel({
 
 export function StatusPill({ status }: { status: string }) {
   const tone =
-    status === "Active" || status === "Available" || status === "Paid"
+    status === "Active" ||
+    status === "Available" ||
+    status === "Paid" ||
+    status === "FullyPaid" ||
+    status === "Issued" ||
+    status === "Approved"
       ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-      : status === "OnRent" || status === "Payable"
+      : status === "OnRent" ||
+          status === "Payable" ||
+          status === "PartiallyPaid" ||
+          status === "PendingReview" ||
+          status === "DueToday" ||
+          status === "NotDue"
         ? "bg-amber-50 text-amber-900 border-amber-200"
-        : status === "Maintenance" || status === "Suspended" || status === "Draft"
+        : status === "Maintenance" || status === "Suspended" || status === "Draft" || status === "Cancelled"
           ? "bg-slate-100 text-slate-700 border-slate-200"
           : "bg-red-50 text-red-800 border-red-200";
   return (
@@ -121,16 +131,17 @@ export function DemoModeBadge() {
   );
 }
 
-/** Phase B–E acceptance caveat A — local snapshot upgrade wipe warning. */
+/** Local snapshot upgrade caveat — Phase F snapshot is v7. */
 export function MigrationWarningBanner() {
   return (
     <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
       <strong className="font-semibold">Local data upgrade:</strong> Current snapshot is{" "}
-      <strong>v6</strong> (invoice intelligence). Destructive upgrades from v1–v3 require
+      <strong>v7</strong> (Phase F billing &amp; collections). Destructive upgrades from v1–v3 require
       explicit confirmation before customised local demo data under{" "}
       <code className="text-xs">car-rental-os:v1:{"{workspaceId}"}</code> is replaced. Cancel keeps
-      your existing snapshot. v4/v5 soft-migrate additively to v6. Use <em>Reset demo data</em> only
-      when you intend to wipe local edits. Property Rental OS storage is untouched.
+      your existing snapshot. v4/v5/v6 soft-migrate additively to v7 (March income preserved). Use{" "}
+      <em>Reset demo data</em> only when you intend to wipe local edits. Property Rental OS storage is
+      untouched.
     </div>
   );
 }
@@ -162,8 +173,8 @@ export function MigrationConfirmDialog({
         </h2>
         <p className="mt-3 text-sm leading-relaxed text-navy/70">
           A local Car Rental OS snapshot ({fromLabel}) was found for this workspace. Upgrading to{" "}
-          <strong className="font-semibold text-navy">v6</strong> reseeds the demo (including Phase E
-          invoice intelligence) and will{" "}
+          <strong className="font-semibold text-navy">v7</strong> reseeds the demo (including Phase F
+          billing/collections) and will{" "}
           <strong className="font-semibold text-navy">replace customised local demo data</strong> under{" "}
           <code className="text-xs">car-rental-os:v1:{"{workspaceId}"}</code>.
         </p>

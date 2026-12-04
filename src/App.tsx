@@ -80,6 +80,13 @@ import { ExpensesPage as CarExpensesPage } from "@/car-rental-os/pages/ExpensesP
 import { FinanceDashboardPage as CarFinanceDashboardPage } from "@/car-rental-os/pages/FinanceDashboardPage";
 import { DocumentsPage as CarDocumentsPage } from "@/car-rental-os/pages/DocumentsPage";
 import { InvoiceIntelligencePage as CarInvoiceIntelligencePage } from "@/car-rental-os/pages/InvoiceIntelligencePage";
+import { RentalBillingPage as CarRentalBillingPage } from "@/car-rental-os/pages/RentalBillingPage";
+import { RentalInvoiceDetailPage as CarRentalInvoiceDetailPage } from "@/car-rental-os/pages/RentalInvoiceDetailPage";
+import { AccountsReceivablePage as CarAccountsReceivablePage } from "@/car-rental-os/pages/AccountsReceivablePage";
+import { CollectionsPage as CarCollectionsPage } from "@/car-rental-os/pages/CollectionsPage";
+import { NotificationsPage as CarNotificationsPage } from "@/car-rental-os/pages/NotificationsPage";
+import { CustomerStatementsPage as CarCustomerStatementsPage } from "@/car-rental-os/pages/CustomerStatementsPage";
+import { ReceivablesAgentPage as CarReceivablesAgentPage } from "@/car-rental-os/pages/ReceivablesAgentPage";
 import { MaintenanceDashboard } from "@/ops/ui/MaintenanceDashboard";
 import { MaintenanceRequestsPage, NewMaintenanceRequestPage } from "@/ops/ui/MaintenanceRequestsPage";
 import { WorkOrdersPage, NewWorkOrderPage } from "@/ops/ui/WorkOrdersPage";
@@ -353,6 +360,13 @@ export default function App() {
           <Route path="profitability" element={<CarProfitabilityPage />} />
           <Route path="expenses" element={<CarExpensesPage />} />
           <Route path="finance" element={<CarFinanceDashboardPage />} />
+          <Route path="rental-billing" element={<CarRentalBillingPage />} />
+          <Route path="rental-billing/:invoiceId" element={<CarRentalInvoiceDetailPage />} />
+          <Route path="accounts-receivable" element={<CarAccountsReceivablePage />} />
+          <Route path="collections" element={<CarCollectionsPage />} />
+          <Route path="notifications" element={<CarNotificationsPage />} />
+          <Route path="customer-statements" element={<CarCustomerStatementsPage />} />
+          <Route path="receivables-agent" element={<CarReceivablesAgentPage />} />
           <Route path="documents" element={<CarDocumentsPage />} />
           <Route path="invoice-intelligence" element={<CarInvoiceIntelligencePage />} />
         </Route>

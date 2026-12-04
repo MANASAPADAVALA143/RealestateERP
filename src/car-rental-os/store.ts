@@ -1,4 +1,11 @@
 import {
+  deriveInvoicePaymentFields,
+  invoiceOutstanding,
+  PHASE_F_AS_OF_DATE,
+  PHASE_F_BILLING_PERIOD,
+  validateGstArithmetic,
+} from "./billing.ts";
+import {
   computeBookingPrice,
   DEMO_AS_OF_DATE,
   deriveVehicleStatusFromBookings,
@@ -6,6 +13,17 @@ import {
 } from "./booking.ts";
 import { createSeedSnapshot } from "./data.ts";
 import { buildSettlementDraft, currentPeriod } from "./calc.ts";
+import {
+  buildCustomerExtractionActivity,
+  customerExtractionNeedsReview,
+  emptyCustomerExtractionFields,
+  getCustomerSample,
+  matchCustomerEntities,
+  resolveCustomerSampleFromFileName,
+  simulateCustomerExtraction,
+  validateCustomerExtractionBeforeApprove,
+  type CustomerSampleId,
+} from "./customer-invoice-extraction.ts";
 import {
   buildExtractionActivity,
   deriveNeedsReview,
@@ -22,6 +40,12 @@ import {
   validateUploadFile,
   type SampleInvoiceId,
 } from "./invoice-extraction.ts";
+import {
+  invoiceNotificationVars,
+  notificationDedupeKey,
+  renderTemplate,
+  simulateDelivery,
+} from "./notifications.ts";
 import {
   buildActivity,
   canApproveOrReject,
@@ -44,14 +68,25 @@ import type {
   Booking,
   BookingStatus,
   CarRentalStoreSnapshot,
+  CollectionAgentInvestigation,
   Customer,
+  CustomerInvoiceExtraction,
+  CustomerNotification,
+  CustomerPayment,
   CustomerRentalAgreement,
   ExpenseCategory,
   ExtractedField,
   InvoiceExtractionRecord,
   MaintenanceEvent,
+  NotificationChannel,
+  NotificationEventType,
   OwnerRentAgreement,
   OwnerSettlement,
+  PaymentAllocation,
+  PaymentMethod,
+  RentalInvoice,
+  RentalInvoiceLineItem,
+  RentalInvoiceStatus,
   Vehicle,
   VehicleExpense,
   VehicleIncomeEntry,
@@ -927,6 +962,798 @@ export class CarRentalStore {
     this.snap = { ...this.snap, income: [...this.snap.income, row] };
     this.emit();
   }
+
+  // ─── Phase F — Rental billing / AR / collections / notifications ─────────────
+
+  private nextInvoiceNumber(): string {
+    const existing = (this.snap.rentalInvoices ?? []).map((i) => i.invoiceNumber);
+    let max = 0;
+    for (const n of existing) {
+      const m = n.match(/CR-2026-(\d+)/i);
+      if (m) max = Math.max(max, Number(m[1]));
+    }
+    return `CR-2026-${String(max + 1).padStart(3, "0")}`;
+  }
+
+  private nextReceiptNumber(): string {
+    const existing = (this.snap.customerPayments ?? []).map((p) => p.receiptNumber);
+    let max = 100;
+    for (const n of existing) {
+      const m = n.match(/RCT-2026-(\d+)/i);
+      if (m) max = Math.max(max, Number(m[1]));
+    }
+    return `RCT-2026-${String(max + 1).padStart(3, "0")}`;
+  }
+
+  private refreshInvoiceStatuses() {
+    const payments = this.snap.customerPayments ?? [];
+    const allocations = this.snap.paymentAllocations ?? [];
+    this.snap = {
+      ...this.snap,
+      rentalInvoices: (this.snap.rentalInvoices ?? []).map((inv) => {
+        if (inv.status === "Cancelled" || inv.status === "Draft" || inv.status === "PendingReview") return inv;
+        const d = deriveInvoicePaymentFields(inv, allocations, payments, PHASE_F_AS_OF_DATE);
+        if (d.lifecycleStatus === inv.status) return inv;
+        return { ...inv, status: d.lifecycleStatus, updatedAt: new Date().toISOString() };
+      }),
+    };
+  }
+
+  createRentalInvoice(input: {
+    customerId: string;
+    vehicleId: string;
+    bookingId?: string | null;
+    agreementId?: string | null;
+    invoiceNumber?: string;
+    invoiceDate: string;
+    dueDate: string;
+    rentalStart: string;
+    rentalEnd: string;
+    lineItems: Omit<RentalInvoiceLineItem, "id">[];
+    taxableAmount: number;
+    cgst: number;
+    sgst: number;
+    igst: number;
+    totalAmount: number;
+    paymentTerms?: string;
+    notes?: string;
+    source?: RentalInvoice["source"];
+    sourceExtractionId?: string | null;
+    documentBlobKey?: string | null;
+    billingAddress?: string;
+    customerGstin?: string;
+    status?: Extract<RentalInvoiceStatus, "Draft" | "PendingReview" | "Approved" | "Issued">;
+  }): { ok: true; invoice: RentalInvoice } | { ok: false; error: string } {
+    const customer = (this.snap.customers ?? []).find((c) => c.id === input.customerId);
+    const vehicle = this.snap.vehicles.find((v) => v.id === input.vehicleId);
+    if (!customer) return { ok: false, error: "Customer not found." };
+    if (!vehicle || vehicle.ownershipType !== "CompanyOwned") {
+      return { ok: false, error: "Select a company-owned vehicle." };
+    }
+    const gst = validateGstArithmetic({
+      taxableAmount: input.taxableAmount,
+      cgst: input.cgst,
+      sgst: input.sgst,
+      igst: input.igst,
+      totalAmount: input.totalAmount,
+    });
+    if (!gst.ok) return gst;
+
+    const invoiceNumber = (input.invoiceNumber ?? this.nextInvoiceNumber()).trim();
+    const dup = (this.snap.rentalInvoices ?? []).find(
+      (i) => i.invoiceNumber.toLowerCase() === invoiceNumber.toLowerCase() && i.status !== "Cancelled",
+    );
+    if (dup) return { ok: false, error: `Duplicate invoice number ${dup.invoiceNumber}.` };
+
+    const booking = input.bookingId
+      ? (this.snap.bookings ?? []).find((b) => b.id === input.bookingId) ?? null
+      : null;
+    const rentalCharges = round2(
+      input.lineItems.filter((l) => l.type === "Rental" || l.type === "Extension").reduce((s, l) => s + l.amount, 0),
+    );
+    const additionalCharges = round2(
+      input.lineItems
+        .filter((l) => l.type !== "Rental" && l.type !== "Extension" && l.type !== "Discount")
+        .reduce((s, l) => s + l.amount, 0),
+    );
+    const discountAmount = round2(
+      input.lineItems.filter((l) => l.type === "Discount").reduce((s, l) => s + Math.abs(l.amount), 0),
+    );
+    const status = input.status ?? "Issued";
+    const invoice: RentalInvoice = {
+      id: uid("rinv"),
+      workspaceId: this.workspaceId,
+      invoiceNumber,
+      invoiceDate: input.invoiceDate,
+      dueDate: input.dueDate,
+      billingPeriod: PHASE_F_BILLING_PERIOD,
+      customerId: customer.id,
+      customerName: customer.name,
+      customerGstin: input.customerGstin ?? customer.taxId ?? "",
+      billingAddress:
+        input.billingAddress ??
+        [customer.addressLine1, customer.city, customer.state, customer.postalCode]
+          .filter(Boolean)
+          .join(", "),
+      vehicleId: vehicle.id,
+      vehicleRegistration: vehicle.registrationNumber,
+      vehicleLabel: `${vehicle.make} ${vehicle.model}`,
+      bookingId: booking?.id ?? null,
+      bookingCode: booking?.code ?? "",
+      agreementId: input.agreementId ?? null,
+      rentalStart: input.rentalStart,
+      rentalEnd: input.rentalEnd,
+      lineItems: input.lineItems.map((l, idx) => ({ ...l, id: uid(`rli${idx}`) })),
+      rentalCharges,
+      additionalCharges,
+      discountAmount,
+      taxableAmount: input.taxableAmount,
+      cgst: input.cgst,
+      sgst: input.sgst,
+      igst: input.igst,
+      totalAmount: input.totalAmount,
+      creditAdjustments: 0,
+      currency: "INR",
+      paymentTerms: input.paymentTerms ?? "Net 10 days",
+      status,
+      source: input.source ?? (booking ? "FromBooking" : "Manual"),
+      sourceExtractionId: input.sourceExtractionId ?? null,
+      documentBlobKey: input.documentBlobKey ?? null,
+      notes: input.notes ?? "",
+      reviewedBy: status === "Draft" ? null : "Demo user",
+      approvedBy: status === "Approved" || status === "Issued" ? "Demo user" : null,
+      approvedAt: status === "Approved" || status === "Issued" ? new Date().toISOString() : null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    this.snap = {
+      ...this.snap,
+      rentalInvoices: [...(this.snap.rentalInvoices ?? []), invoice],
+    };
+    if (status === "Issued" || status === "Approved") {
+      this.queueInvoiceNotification(invoice, "InvoiceIssued");
+    }
+    this.emit();
+    return { ok: true, invoice };
+  }
+
+  createInvoiceFromBooking(
+    bookingId: string,
+  ): { ok: true; invoice: RentalInvoice } | { ok: false; error: string } {
+    const booking = (this.snap.bookings ?? []).find((b) => b.id === bookingId);
+    if (!booking) return { ok: false, error: "Booking not found." };
+    if (booking.status === "Cancelled" || booking.status === "Draft") {
+      return { ok: false, error: "Booking is not eligible for billing." };
+    }
+    const duplicate = (this.snap.rentalInvoices ?? []).find(
+      (i) => i.bookingId === bookingId && i.status !== "Cancelled",
+    );
+    if (duplicate) {
+      return { ok: false, error: `Booking already billed on ${duplicate.invoiceNumber}.` };
+    }
+    const taxable = round2(booking.totalAmount);
+    const cgst = round2(taxable * 0.09);
+    const sgst = round2(taxable * 0.09);
+    const total = round2(taxable + cgst + sgst);
+    const agreementId =
+      (this.snap.rentalAgreements ?? []).find((a) => a.bookingId === bookingId)?.id ?? null;
+    return this.createRentalInvoice({
+      customerId: booking.customerId,
+      vehicleId: booking.vehicleId,
+      bookingId: booking.id,
+      agreementId,
+      invoiceDate: PHASE_F_AS_OF_DATE,
+      dueDate: "2026-12-14",
+      rentalStart: booking.startDate,
+      rentalEnd: booking.endDate,
+      lineItems: [
+        {
+          type: "Rental",
+          description: `Rental ${booking.startDate} – ${booking.endDate}`,
+          quantity: booking.days,
+          unitRate: booking.dailyRate,
+          amount: taxable,
+        },
+      ],
+      taxableAmount: taxable,
+      cgst,
+      sgst,
+      igst: 0,
+      totalAmount: total,
+      status: "Issued",
+      notes: "Generated from booking",
+    });
+  }
+
+  recordCustomerPayment(input: {
+    customerId: string;
+    paymentDate: string;
+    amount: number;
+    method: PaymentMethod;
+    reference: string;
+    remarks?: string;
+    allocations: { invoiceId: string; amount: number }[];
+  }): { ok: true; payment: CustomerPayment } | { ok: false; error: string } {
+    const customer = (this.snap.customers ?? []).find((c) => c.id === input.customerId);
+    if (!customer) return { ok: false, error: "Customer not found." };
+    if (!(input.amount > 0)) return { ok: false, error: "Payment amount must be positive." };
+    const allocSum = round2(input.allocations.reduce((s, a) => s + a.amount, 0));
+    if (allocSum - input.amount > 0.009) {
+      return { ok: false, error: "Allocations exceed payment amount." };
+    }
+    if (input.reference.trim()) {
+      const dup = (this.snap.customerPayments ?? []).find(
+        (p) => p.reference === input.reference.trim() && p.status === "Posted",
+      );
+      if (dup) return { ok: false, error: "Duplicate payment reference." };
+    }
+
+    const payments = this.snap.customerPayments ?? [];
+    const allocations = this.snap.paymentAllocations ?? [];
+    for (const a of input.allocations) {
+      const inv = (this.snap.rentalInvoices ?? []).find((i) => i.id === a.invoiceId);
+      if (!inv) return { ok: false, error: "Invoice not found for allocation." };
+      if (inv.customerId !== customer.id) {
+        return { ok: false, error: "Cannot allocate payment to another customer's invoice." };
+      }
+      const outstanding = invoiceOutstanding(inv, allocations, payments);
+      if (a.amount - outstanding > 0.009) {
+        return { ok: false, error: `Allocation exceeds outstanding on ${inv.invoiceNumber}.` };
+      }
+    }
+
+    const payment: CustomerPayment = {
+      id: uid("cpay"),
+      workspaceId: this.workspaceId,
+      receiptNumber: this.nextReceiptNumber(),
+      customerId: customer.id,
+      customerName: customer.name,
+      paymentDate: input.paymentDate,
+      amount: round2(input.amount),
+      currency: "INR",
+      method: input.method,
+      reference: input.reference.trim(),
+      remarks: input.remarks ?? "",
+      status: "Posted",
+      createdAt: new Date().toISOString(),
+    };
+    const newAllocs: PaymentAllocation[] = input.allocations.map((a) => ({
+      id: uid("alloc"),
+      workspaceId: this.workspaceId,
+      paymentId: payment.id,
+      invoiceId: a.invoiceId,
+      amount: round2(a.amount),
+      createdAt: new Date().toISOString(),
+    }));
+
+    this.snap = {
+      ...this.snap,
+      customerPayments: [...payments, payment],
+      paymentAllocations: [...allocations, ...newAllocs],
+    };
+    this.refreshInvoiceStatuses();
+
+    for (const a of newAllocs) {
+      const inv = (this.snap.rentalInvoices ?? []).find((i) => i.id === a.invoiceId);
+      if (!inv) continue;
+      const outstanding = invoiceOutstanding(
+        inv,
+        this.snap.paymentAllocations ?? [],
+        this.snap.customerPayments ?? [],
+      );
+      this.queueInvoiceNotification(
+        inv,
+        outstanding <= 0.009 ? "FullySettled" : "PartialPayment",
+        a.amount,
+        outstanding,
+      );
+    }
+
+    this.emit();
+    return { ok: true, payment };
+  }
+
+  private queueInvoiceNotification(
+    invoice: RentalInvoice,
+    eventType: NotificationEventType,
+    paymentAmount?: number,
+    outstandingOverride?: number,
+  ) {
+    const templates = this.snap.notificationTemplates ?? [];
+    const template =
+      templates.find((t) => t.eventType === eventType && t.enabled) ??
+      templates.find((t) => t.eventType === eventType);
+    const channel: NotificationChannel = template?.channel ?? "WhatsApp";
+    const customer = (this.snap.customers ?? []).find((c) => c.id === invoice.customerId);
+    const recipient =
+      channel === "Email"
+        ? customer?.email || "accounts@customer.example"
+        : customer?.phone || "+91 00000 00000";
+    const outstanding =
+      outstandingOverride ??
+      invoiceOutstanding(
+        invoice,
+        this.snap.paymentAllocations ?? [],
+        this.snap.customerPayments ?? [],
+      );
+    const vars = invoiceNotificationVars(invoice, outstanding, paymentAmount);
+    const dedupeKey = notificationDedupeKey(
+      eventType,
+      invoice.customerId,
+      invoice.id,
+      eventType === "InvoiceIssued" ? "issued" : PHASE_F_AS_OF_DATE,
+    );
+    if ((this.snap.customerNotifications ?? []).some((n) => n.dedupeKey === dedupeKey)) return;
+
+    const delivery = simulateDelivery(recipient);
+    const body = template
+      ? renderTemplate(template.body, vars)
+      : `Dear ${invoice.customerName}, update for ${invoice.invoiceNumber}.`;
+    const subject = template ? renderTemplate(template.subject, vars) : invoice.invoiceNumber;
+    const note: CustomerNotification = {
+      id: uid("cnotif"),
+      workspaceId: this.workspaceId,
+      eventType,
+      channel,
+      customerId: invoice.customerId,
+      customerName: invoice.customerName,
+      recipient,
+      invoiceId: invoice.id,
+      invoiceNumber: invoice.invoiceNumber,
+      bookingId: invoice.bookingId,
+      subject,
+      body,
+      status: delivery.status,
+      retryCount: 0,
+      errorDetails: delivery.errorDetails,
+      dedupeKey,
+      createdAt: new Date().toISOString(),
+      sentAt: delivery.sentAt,
+    };
+    this.snap = {
+      ...this.snap,
+      customerNotifications: [...(this.snap.customerNotifications ?? []), note],
+    };
+  }
+
+  retryNotification(
+    id: string,
+  ): { ok: true; notification: CustomerNotification } | { ok: false; error: string } {
+    const existing = (this.snap.customerNotifications ?? []).find((n) => n.id === id);
+    if (!existing) return { ok: false, error: "Notification not found." };
+    if (existing.status === "SentSimulated") {
+      return { ok: false, error: "Already sent (simulated)." };
+    }
+    const delivery = simulateDelivery(existing.recipient);
+    const notification: CustomerNotification = {
+      ...existing,
+      status: delivery.status,
+      errorDetails: delivery.errorDetails,
+      sentAt: delivery.sentAt,
+      retryCount: existing.retryCount + 1,
+    };
+    this.snap = {
+      ...this.snap,
+      customerNotifications: (this.snap.customerNotifications ?? []).map((n) =>
+        n.id === id ? notification : n,
+      ),
+    };
+    this.emit();
+    return { ok: true, notification };
+  }
+
+  runCollectionAgent(): CollectionAgentInvestigation[] {
+    const payments = this.snap.customerPayments ?? [];
+    const allocations = this.snap.paymentAllocations ?? [];
+    const created: CollectionAgentInvestigation[] = [];
+    const existing = this.snap.collectionInvestigations ?? [];
+
+    for (const inv of this.snap.rentalInvoices ?? []) {
+      if (inv.status === "Cancelled" || inv.status === "Draft" || inv.status === "PendingReview") continue;
+      const d = deriveInvoicePaymentFields(inv, allocations, payments, PHASE_F_AS_OF_DATE);
+      if (d.outstanding <= 0) continue;
+      if (d.collectionStatus !== "Overdue" && d.collectionStatus !== "PartiallyPaid") continue;
+      if (existing.some((e) => e.invoiceId === inv.id && e.status !== "Dismissed")) continue;
+
+      const priority =
+        d.daysOverdue >= 15 ? "Critical" : d.daysOverdue >= 7 ? "High" : d.collectionStatus === "PartiallyPaid" ? "Medium" : "High";
+      const row: CollectionAgentInvestigation = {
+        id: uid("cai"),
+        workspaceId: this.workspaceId,
+        customerId: inv.customerId,
+        customerName: inv.customerName,
+        invoiceId: inv.id,
+        invoiceNumber: inv.invoiceNumber,
+        outstanding: d.outstanding,
+        dueDate: inv.dueDate,
+        daysOverdue: d.daysOverdue,
+        priority,
+        reason:
+          d.collectionStatus === "PartiallyPaid"
+            ? "Partial payment received; balance still outstanding"
+            : "Invoice unpaid past due date",
+        evidence: [
+          `Invoice ${inv.invoiceNumber} · total ₹${inv.totalAmount.toLocaleString("en-IN")}`,
+          `Received ₹${d.amountReceived.toLocaleString("en-IN")} · outstanding ₹${d.outstanding.toLocaleString("en-IN")}`,
+          `Due ${inv.dueDate} · ${d.daysOverdue} day(s) overdue as of ${PHASE_F_AS_OF_DATE}`,
+        ],
+        recommendedAction:
+          d.daysOverdue >= 15
+            ? "Escalate to finance manager and send overdue WhatsApp + email"
+            : "Send overdue reminder and follow up in 3 days",
+        draftWhatsApp: `Dear ${inv.customerName},\n\n₹${d.outstanding.toLocaleString("en-IN")} remains outstanding against ${inv.invoiceNumber}. Kindly arrange payment.\n\nGnanova Car Rental.`,
+        draftEmail: `Dear ${inv.customerName},\n\nPlease clear outstanding ₹${d.outstanding.toLocaleString("en-IN")} on ${inv.invoiceNumber}.\n\nGnanova Car Rental.`,
+        confidenceNote: "Rule-based simulated agent — not a live LLM",
+        status: "Recommended",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      created.push(row);
+    }
+
+    if (created.length) {
+      this.snap = {
+        ...this.snap,
+        collectionInvestigations: [...existing, ...created],
+      };
+      this.emit();
+    }
+    return created;
+  }
+
+  approveCollectionRecommendation(
+    id: string,
+  ): { ok: true } | { ok: false; error: string } {
+    const row = (this.snap.collectionInvestigations ?? []).find((r) => r.id === id);
+    if (!row) return { ok: false, error: "Investigation not found." };
+    const invoice = (this.snap.rentalInvoices ?? []).find((i) => i.id === row.invoiceId);
+    if (!invoice) return { ok: false, error: "Linked invoice missing." };
+    this.queueInvoiceNotification(invoice, "Overdue");
+    this.snap = {
+      ...this.snap,
+      collectionInvestigations: (this.snap.collectionInvestigations ?? []).map((r) =>
+        r.id === id
+          ? { ...r, status: "Approved", updatedAt: new Date().toISOString() }
+          : r,
+      ),
+    };
+    this.emit();
+    return { ok: true };
+  }
+
+  // Customer invoice intelligence
+  startCustomerSampleExtraction(
+    sampleId: CustomerSampleId,
+  ): { ok: true; record: CustomerInvoiceExtraction } | { ok: false; error: string } {
+    const sample = getCustomerSample(sampleId);
+    if (!sample) return { ok: false, error: "Unknown customer sample." };
+    const fields = simulateCustomerExtraction(sample);
+    const match = matchCustomerEntities(this.snap, {
+      customerName: fields.customerName.value,
+      vehicleRegistration: fields.vehicleRegistration.value,
+      bookingCode: fields.bookingCode.value,
+    });
+    const record: CustomerInvoiceExtraction = {
+      id: uid("ciex"),
+      workspaceId: this.workspaceId,
+      code: `CIX-${String((this.snap.customerInvoiceExtractions ?? []).length + 1).padStart(4, "0")}`,
+      status: customerExtractionNeedsReview({
+        ...fields,
+        matchedCustomerId: match.customer?.id ?? null,
+        matchedVehicleId: match.vehicle?.id ?? null,
+        matchedBookingId: match.booking?.id ?? null,
+        matchedAgreementId: match.agreementId,
+      } as CustomerInvoiceExtraction)
+        ? "NeedsReview"
+        : "Extracted",
+      sampleId: sample.id,
+      fileName: sample.fileName,
+      mimeType: sample.mimeType,
+      fileSizeBytes: 100_000,
+      blobKey: null,
+      ...fields,
+      matchedCustomerId: match.customer?.id ?? null,
+      matchedVehicleId: match.vehicle?.id ?? null,
+      matchedBookingId: match.booking?.id ?? null,
+      matchedAgreementId: match.agreementId,
+      savedInvoiceId: null,
+      currency: "INR",
+      activityHistory: [
+        buildCustomerExtractionActivity("Uploaded", "Demo user", `Sample ${sample.title}`),
+        buildCustomerExtractionActivity(
+          "Extracted",
+          "Simulated extractor",
+          match.conflicts.join("; ") || "Matched entities",
+        ),
+      ],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      extractedAt: new Date().toISOString(),
+      reviewedAt: null,
+      approvedAt: null,
+    };
+    this.snap = {
+      ...this.snap,
+      customerInvoiceExtractions: [...(this.snap.customerInvoiceExtractions ?? []), record],
+    };
+    this.emit();
+    return { ok: true, record };
+  }
+
+  uploadCustomerInvoiceFile(input: {
+    fileName: string;
+    mimeType: string;
+    fileSizeBytes: number;
+    blobKey: string | null;
+  }): { ok: true; record: CustomerInvoiceExtraction } | { ok: false; error: string } {
+    const uploadError = validateUploadFile({
+      name: input.fileName,
+      type: input.mimeType,
+      size: input.fileSizeBytes,
+    });
+    if (uploadError) return { ok: false, error: uploadError };
+    const sampleId = resolveCustomerSampleFromFileName(input.fileName);
+    const empty = emptyCustomerExtractionFields();
+    const record: CustomerInvoiceExtraction = {
+      id: uid("ciex"),
+      workspaceId: this.workspaceId,
+      code: `CIX-${String((this.snap.customerInvoiceExtractions ?? []).length + 1).padStart(4, "0")}`,
+      status: "Uploaded",
+      sampleId,
+      fileName: input.fileName,
+      mimeType: input.mimeType,
+      fileSizeBytes: input.fileSizeBytes,
+      blobKey: input.blobKey,
+      ...empty,
+      matchedCustomerId: null,
+      matchedVehicleId: null,
+      matchedBookingId: null,
+      matchedAgreementId: null,
+      savedInvoiceId: null,
+      currency: "INR",
+      activityHistory: [
+        buildCustomerExtractionActivity("Uploaded", "Demo user", input.fileName),
+      ],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      extractedAt: null,
+      reviewedAt: null,
+      approvedAt: null,
+    };
+    this.snap = {
+      ...this.snap,
+      customerInvoiceExtractions: [...(this.snap.customerInvoiceExtractions ?? []), record],
+    };
+    this.emit();
+    return { ok: true, record };
+  }
+
+  runCustomerExtraction(
+    id: string,
+  ): { ok: true; record: CustomerInvoiceExtraction } | { ok: false; error: string } {
+    const existing = (this.snap.customerInvoiceExtractions ?? []).find((r) => r.id === id);
+    if (!existing) return { ok: false, error: "Extraction not found." };
+    const sampleId =
+      (existing.sampleId as CustomerSampleId | null) ??
+      resolveCustomerSampleFromFileName(existing.fileName);
+    if (!sampleId) {
+      return {
+        ok: false,
+        error: "No demo sample match for this file. Use a customer sample invoice for simulated extraction.",
+      };
+    }
+    const sample = getCustomerSample(sampleId)!;
+    const fields = simulateCustomerExtraction(sample);
+    const match = matchCustomerEntities(this.snap, {
+      customerName: fields.customerName.value,
+      vehicleRegistration: fields.vehicleRegistration.value,
+      bookingCode: fields.bookingCode.value,
+    });
+    const draft = {
+      ...existing,
+      ...fields,
+      sampleId,
+      matchedCustomerId: match.customer?.id ?? null,
+      matchedVehicleId: match.vehicle?.id ?? null,
+      matchedBookingId: match.booking?.id ?? null,
+      matchedAgreementId: match.agreementId,
+    } as CustomerInvoiceExtraction;
+    const status = customerExtractionNeedsReview(draft) ? "NeedsReview" : "Extracted";
+    const record: CustomerInvoiceExtraction = {
+      ...draft,
+      status,
+      extractedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      activityHistory: [
+        ...existing.activityHistory,
+        buildCustomerExtractionActivity(
+          "Extracted",
+          "Simulated extractor",
+          match.conflicts.join("; ") || "Extraction complete",
+          existing.status,
+          status,
+        ),
+      ],
+    };
+    this.snap = {
+      ...this.snap,
+      customerInvoiceExtractions: (this.snap.customerInvoiceExtractions ?? []).map((r) =>
+        r.id === id ? record : r,
+      ),
+    };
+    this.emit();
+    return { ok: true, record };
+  }
+
+  updateCustomerExtraction(
+    id: string,
+    patch: Partial<{
+      invoiceNumber: string;
+      invoiceDate: string;
+      dueDate: string;
+      customerName: string;
+      customerPhone: string;
+      customerEmail: string;
+      customerGstin: string;
+      billingAddress: string;
+      vehicleRegistration: string;
+      bookingCode: string;
+      rentalStart: string;
+      rentalEnd: string;
+      rentalCharges: number;
+      additionalCharges: number;
+      discountAmount: number;
+      taxableAmount: number;
+      cgst: number;
+      sgst: number;
+      igst: number;
+      invoiceTotal: number;
+      matchedCustomerId: string | null;
+      matchedVehicleId: string | null;
+      matchedBookingId: string | null;
+    }>,
+  ): { ok: true; record: CustomerInvoiceExtraction } | { ok: false; error: string } {
+    const existing = (this.snap.customerInvoiceExtractions ?? []).find((r) => r.id === id);
+    if (!existing) return { ok: false, error: "Extraction not found." };
+    const touch = <T,>(prev: ExtractedField<T>, next: T | undefined): ExtractedField<T> => {
+      if (next === undefined) return prev;
+      return {
+        ...prev,
+        value: next,
+        reviewStatus: "Corrected",
+        uncertain: false,
+        confidence: Math.max(prev.confidence, 0.99),
+      };
+    };
+    const record: CustomerInvoiceExtraction = {
+      ...existing,
+      invoiceNumber: touch(existing.invoiceNumber, patch.invoiceNumber),
+      invoiceDate: touch(existing.invoiceDate, patch.invoiceDate),
+      dueDate: touch(existing.dueDate, patch.dueDate),
+      customerName: touch(existing.customerName, patch.customerName),
+      customerPhone: touch(existing.customerPhone, patch.customerPhone),
+      customerEmail: touch(existing.customerEmail, patch.customerEmail),
+      customerGstin: touch(existing.customerGstin, patch.customerGstin),
+      billingAddress: touch(existing.billingAddress, patch.billingAddress),
+      vehicleRegistration: touch(existing.vehicleRegistration, patch.vehicleRegistration),
+      bookingCode: touch(existing.bookingCode, patch.bookingCode),
+      rentalStart: touch(existing.rentalStart, patch.rentalStart),
+      rentalEnd: touch(existing.rentalEnd, patch.rentalEnd),
+      rentalCharges: touch(existing.rentalCharges, patch.rentalCharges),
+      additionalCharges: touch(existing.additionalCharges, patch.additionalCharges),
+      discountAmount: touch(existing.discountAmount, patch.discountAmount),
+      taxableAmount: touch(existing.taxableAmount, patch.taxableAmount),
+      cgst: touch(existing.cgst, patch.cgst),
+      sgst: touch(existing.sgst, patch.sgst),
+      igst: touch(existing.igst, patch.igst),
+      invoiceTotal: touch(existing.invoiceTotal, patch.invoiceTotal),
+      matchedCustomerId:
+        patch.matchedCustomerId !== undefined ? patch.matchedCustomerId : existing.matchedCustomerId,
+      matchedVehicleId:
+        patch.matchedVehicleId !== undefined ? patch.matchedVehicleId : existing.matchedVehicleId,
+      matchedBookingId:
+        patch.matchedBookingId !== undefined ? patch.matchedBookingId : existing.matchedBookingId,
+      status: "Reviewed",
+      reviewedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      activityHistory: [
+        ...existing.activityHistory,
+        buildCustomerExtractionActivity("Reviewed", "Demo user", "Fields corrected", existing.status, "Reviewed"),
+      ],
+    };
+    this.snap = {
+      ...this.snap,
+      customerInvoiceExtractions: (this.snap.customerInvoiceExtractions ?? []).map((r) =>
+        r.id === id ? record : r,
+      ),
+    };
+    this.emit();
+    return { ok: true, record };
+  }
+
+  approveCustomerExtraction(
+    id: string,
+  ): { ok: true; invoice: RentalInvoice; record: CustomerInvoiceExtraction } | { ok: false; error: string } {
+    const existing = (this.snap.customerInvoiceExtractions ?? []).find((r) => r.id === id);
+    if (!existing) return { ok: false, error: "Extraction not found." };
+    if (existing.savedInvoiceId) return { ok: false, error: "Already approved to an invoice." };
+    const valid = validateCustomerExtractionBeforeApprove(existing);
+    if (!valid.ok) return valid;
+
+    const created = this.createRentalInvoice({
+      customerId: existing.matchedCustomerId!,
+      vehicleId: existing.matchedVehicleId!,
+      bookingId: existing.matchedBookingId,
+      agreementId: existing.matchedAgreementId,
+      invoiceNumber: existing.invoiceNumber.value.trim(),
+      invoiceDate: existing.invoiceDate.value || PHASE_F_AS_OF_DATE,
+      dueDate: existing.dueDate.value || "2026-12-14",
+      rentalStart: existing.rentalStart.value,
+      rentalEnd: existing.rentalEnd.value,
+      lineItems: [
+        {
+          type: "Rental",
+          description: "Rental charges (extracted)",
+          quantity: 1,
+          unitRate: existing.rentalCharges.value,
+          amount: existing.rentalCharges.value,
+        },
+        ...(existing.additionalCharges.value
+          ? [
+              {
+                type: "Other" as const,
+                description: "Additional charges (extracted)",
+                quantity: 1,
+                unitRate: existing.additionalCharges.value,
+                amount: existing.additionalCharges.value,
+              },
+            ]
+          : []),
+      ],
+      taxableAmount: existing.taxableAmount.value,
+      cgst: existing.cgst.value,
+      sgst: existing.sgst.value,
+      igst: existing.igst.value,
+      totalAmount: existing.invoiceTotal.value,
+      status: "Issued",
+      notes: `Approved from extraction ${existing.code}`,
+      source: "CustomerExtraction",
+      sourceExtractionId: existing.id,
+      documentBlobKey: existing.blobKey,
+      customerGstin: existing.customerGstin.value,
+      billingAddress: existing.billingAddress.value,
+    });
+    if (!created.ok) return created;
+    const invoice = created.invoice;
+
+    const record: CustomerInvoiceExtraction = {
+      ...existing,
+      status: "Approved",
+      savedInvoiceId: invoice.id,
+      approvedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      activityHistory: [
+        ...existing.activityHistory,
+        buildCustomerExtractionActivity(
+          "Approved",
+          "Demo user",
+          `Created ${invoice.invoiceNumber}`,
+          existing.status,
+          "Approved",
+        ),
+      ],
+    };
+    this.snap = {
+      ...this.snap,
+      customerInvoiceExtractions: (this.snap.customerInvoiceExtractions ?? []).map((r) =>
+        r.id === id ? record : r,
+      ),
+    };
+    this.emit();
+    return { ok: true, invoice, record };
+  }
+
 
   generateSettlementsForPeriod(period = currentPeriod()) {
     const created: OwnerSettlement[] = [];

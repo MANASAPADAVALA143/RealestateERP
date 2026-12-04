@@ -27,8 +27,15 @@ import {
   bootstrapSnapshot,
   loadSnapshotFromStorage,
   softMigrateToV6,
+  softMigrateToV7,
   softMigrateV4ToV5,
 } from "../src/car-rental-os/snapshot-migration.ts";
+import {
+  PHASE_F_AS_OF_DATE,
+  PHASE_F_BILLING_PERIOD,
+  computePhaseFBillingKpis,
+  deriveInvoicePaymentFields,
+} from "../src/car-rental-os/billing.ts";
 import {
   buildActivity,
   canApproveOrReject,
@@ -163,7 +170,7 @@ test("company-owned vehicles have zero owner rent", () => {
 
 test("phase C seed has fleet, customers, bookings and preserved M1 appendix", () => {
   const seed = createSeedSnapshot();
-  assert.equal(seed.version, 6);
+  assert.equal(seed.version, 7);
   assert.equal(seed.workspaceId, "meridian-ventures");
   const company = seed.vehicles.filter((v) => v.ownershipType === "CompanyOwned");
   assert.equal(company.length, 25);
@@ -234,7 +241,7 @@ test("localStorage namespace prefix remains car-rental-os isolated", async () =>
     "utf8",
   );
   assert.match(migSrc, /STORAGE_PREFIX = "car-rental-os:v1:"/);
-  assert.match(migSrc, /SNAPSHOT_VERSION = 6/);
+  assert.match(migSrc, /SNAPSHOT_VERSION = 7/);
   assert.equal(migSrc.includes('"rental-os:'), false);
   assert.equal(storeSrc.includes('"rental-os:'), false);
   assert.match(storeSrc, /DEMO_AS_OF_DATE/);
@@ -243,40 +250,60 @@ test("localStorage namespace prefix remains car-rental-os isolated", async () =>
   assert.match(storeSrc, /cancelPendingUpgrade/);
   assert.match(migSrc, /applyConfirmedUpgrade/);
   assert.match(migSrc, /upgrade_required/);
-  assert.match(migSrc, /softMigrateToV6/);
+  assert.match(migSrc, /softMigrateToV7/);
 });
 
-test("snapshot bootstrap: fresh, current v6, soft v4/v5, and older versions require confirm", () => {
+test("snapshot bootstrap: fresh, current v7, soft v4/v5/v6, and older versions require confirm", () => {
   const fresh = bootstrapSnapshot("ws-fresh", null);
   assert.equal(fresh.kind, "fresh");
-  assert.equal(fresh.snap.version, 6);
+  assert.equal(fresh.snap.version, 7);
 
   const currentSeed = createSeedSnapshot("ws-current");
   const current = bootstrapSnapshot("ws-current", JSON.stringify(currentSeed));
   assert.equal(current.kind, "current");
-  assert.equal(current.snap.version, 6);
+  assert.equal(current.snap.version, 7);
 
   const v4 = {
     ...createSeedSnapshot("ws-v4"),
     version: 4 as const,
     rentalAgreements: [],
     invoiceExtractions: [],
+    rentalInvoices: [],
   };
   const soft = bootstrapSnapshot("ws-v4", JSON.stringify(v4));
   assert.equal(soft.kind, "current");
-  assert.equal(soft.snap.version, 6);
+  assert.equal(soft.snap.version, 7);
   assert.ok((soft.snap.rentalAgreements?.length ?? 0) >= 1);
   assert.ok((soft.snap.invoiceExtractions?.length ?? 0) >= 1);
+  assert.ok((soft.snap.rentalInvoices?.length ?? 0) >= 1);
 
   const v5 = {
     ...createSeedSnapshot("ws-v5"),
     version: 5 as const,
     invoiceExtractions: [],
+    rentalInvoices: [],
   };
   const soft5 = bootstrapSnapshot("ws-v5", JSON.stringify(v5));
   assert.equal(soft5.kind, "current");
-  assert.equal(soft5.snap.version, 6);
+  assert.equal(soft5.snap.version, 7);
   assert.ok((soft5.snap.invoiceExtractions?.length ?? 0) >= 1);
+  assert.ok((soft5.snap.rentalInvoices?.length ?? 0) >= 1);
+
+  const v6 = {
+    ...createSeedSnapshot("ws-v6"),
+    version: 6 as const,
+    rentalInvoices: [],
+    customerPayments: [],
+    paymentAllocations: [],
+    customerNotifications: [],
+    customerInvoiceExtractions: [],
+    collectionInvestigations: [],
+  };
+  const soft6 = bootstrapSnapshot("ws-v6", JSON.stringify(v6));
+  assert.equal(soft6.kind, "current");
+  assert.equal(soft6.snap.version, 7);
+  assert.ok((soft6.snap.rentalInvoices?.length ?? 0) >= 1);
+  assert.equal(computeDashboardKpis(soft6.snap).monthlyRevenue, 618850);
 
   for (const version of [1, 2, 3] as const) {
     const older = { ...createSeedSnapshot("ws-old"), version, bookings: [{ id: "keep-me" }] };
@@ -338,7 +365,7 @@ test("v1/v2/v3 upgrade confirm reseeds; cancel preserves local snapshot", () => 
   }
 });
 
-test("fresh install seeds v6; existing v6 loads without prompt; v4/v5 soft-migrate", () => {
+test("fresh install seeds v7; existing v7 loads without prompt; v4/v5/v6 soft-migrate", () => {
   class MemoryStorage {
     map = new Map<string, string>();
     getItem(key: string) {
@@ -355,17 +382,18 @@ test("fresh install seeds v6; existing v6 loads without prompt; v4/v5 soft-migra
   const freshStorage = new MemoryStorage();
   const fresh = loadSnapshotFromStorage("ws-brand-new", freshStorage);
   assert.equal(fresh.pendingUpgrade, null);
-  assert.equal(fresh.snap.version, 6);
+  assert.equal(fresh.snap.version, 7);
   const persisted = JSON.parse(freshStorage.getItem(`${STORAGE_PREFIX}ws-brand-new`)!);
-  assert.equal(persisted.version, 6);
+  assert.equal(persisted.version, 7);
   assert.ok((persisted.invoiceExtractions?.length ?? 0) >= 1);
+  assert.ok((persisted.rentalInvoices?.length ?? 0) >= 1);
 
   const currentStorage = new MemoryStorage();
-  const seed = createSeedSnapshot("ws-already-v6");
-  currentStorage.setItem(`${STORAGE_PREFIX}ws-already-v6`, JSON.stringify(seed));
-  const current = loadSnapshotFromStorage("ws-already-v6", currentStorage);
+  const seed = createSeedSnapshot("ws-already-v7");
+  currentStorage.setItem(`${STORAGE_PREFIX}ws-already-v7`, JSON.stringify(seed));
+  const current = loadSnapshotFromStorage("ws-already-v7", currentStorage);
   assert.equal(current.pendingUpgrade, null);
-  assert.equal(current.snap.version, 6);
+  assert.equal(current.snap.version, 7);
   assert.equal(current.snap.bookings?.length, seed.bookings?.length);
 
   const v4Storage = new MemoryStorage();
@@ -374,17 +402,20 @@ test("fresh install seeds v6; existing v6 loads without prompt; v4/v5 soft-migra
     version: 4 as const,
     rentalAgreements: [],
     invoiceExtractions: [],
+    rentalInvoices: [],
   };
   const incomeBefore = v4.income.length;
   v4Storage.setItem(`${STORAGE_PREFIX}ws-soft`, JSON.stringify(v4));
   const soft = loadSnapshotFromStorage("ws-soft", v4Storage);
   assert.equal(soft.pendingUpgrade, null);
-  assert.equal(soft.snap.version, 6);
+  assert.equal(soft.snap.version, 7);
   assert.equal(soft.snap.income.length, incomeBefore);
   assert.ok((soft.snap.rentalAgreements?.length ?? 0) >= 1);
   assert.ok((soft.snap.invoiceExtractions?.length ?? 0) >= 1);
-  assert.equal(JSON.parse(v4Storage.getItem(`${STORAGE_PREFIX}ws-soft`)!).version, 6);
-  assert.equal(softMigrateV4ToV5(v4).version, 6);
+  assert.ok((soft.snap.rentalInvoices?.length ?? 0) >= 1);
+  assert.equal(JSON.parse(v4Storage.getItem(`${STORAGE_PREFIX}ws-soft`)!).version, 7);
+  assert.equal(softMigrateV4ToV5(v4).version, 7);
+  assert.equal(softMigrateToV7(v4).version, 7);
 });
 
 test("phase D rental agreement create/edit/approve/reject with activity history", () => {
@@ -782,7 +813,7 @@ test("phase E extract → review → save expense once; duplicate save blocked; 
 
 test("phase E seed and soft migration preserve Phase B/C/D", () => {
   const seed = createSeedSnapshot("ws-ix-seed");
-  assert.equal(seed.version, 6);
+  assert.equal(seed.version, 7);
   assert.ok((seed.invoiceExtractions?.length ?? 0) >= 1);
   assert.ok((seed.rentalAgreements?.length ?? 0) >= 1);
   assert.ok((seed.bookings?.length ?? 0) >= 1);
@@ -793,14 +824,19 @@ test("phase E seed and soft migration preserve Phase B/C/D", () => {
     ...createSeedSnapshot("ws-ix-mig"),
     version: 5 as const,
     invoiceExtractions: [] as typeof seed.invoiceExtractions,
+    rentalInvoices: [] as typeof seed.rentalInvoices,
   };
   const bookingsBefore = v5.bookings!.length;
   const agreementsBefore = v5.rentalAgreements!.length;
+  const incomeBefore = v5.income.length;
   const migrated = softMigrateToV6(v5);
-  assert.equal(migrated.version, 6);
+  assert.equal(migrated.version, 7);
   assert.equal(migrated.bookings!.length, bookingsBefore);
   assert.equal(migrated.rentalAgreements!.length, agreementsBefore);
+  assert.equal(migrated.income.length, incomeBefore);
   assert.ok((migrated.invoiceExtractions?.length ?? 0) >= 1);
+  assert.ok((migrated.rentalInvoices?.length ?? 0) >= 1);
+  assert.equal(computeDashboardKpis(migrated).monthlyRevenue, 618850);
 });
 
 test("phase E reject extraction and missing vehicle allocation blocks save", () => {
@@ -818,4 +854,149 @@ test("phase E reject extraction and missing vehicle allocation blocks save", () 
   assert.equal(rejected.ok, true);
   if (!rejected.ok) return;
   assert.equal(rejected.record.status, "Rejected");
+});
+
+test("phase F seed keeps March baseline and exposes Dec billing KPIs", () => {
+  const seed = createSeedSnapshot("ws-phase-f");
+  assert.equal(seed.version, 7);
+  assert.equal(PHASE_F_BILLING_PERIOD, "2026-12");
+  assert.equal(PHASE_F_AS_OF_DATE, "2026-12-04");
+
+  const march = computeDashboardKpis(seed);
+  assert.equal(march.monthlyRevenue, 618850);
+  assert.equal(march.operatingExpenses, 288950);
+  assert.equal(march.estimatedContribution, 329900);
+
+  assert.ok((seed.rentalInvoices?.length ?? 0) >= 3);
+  assert.ok((seed.customerPayments?.length ?? 0) >= 1);
+  assert.ok((seed.customerInvoiceExtractions?.length ?? 0) >= 1);
+  assert.ok((seed.notificationTemplates?.length ?? 0) >= 1);
+
+  const billing = computePhaseFBillingKpis(seed);
+  assert.equal(billing.period, "2026-12");
+  assert.ok(billing.totalInvoiced > 0);
+  assert.ok(billing.totalOutstanding >= 0);
+  assert.ok(billing.invoiceCount >= 1);
+
+  // Invoices must not appear in VehicleIncomeEntry
+  const invoiceIds = new Set((seed.rentalInvoices ?? []).map((i) => i.id));
+  for (const inc of seed.income) {
+    assert.equal("sourceInvoiceId" in inc, false);
+    assert.ok(!invoiceIds.has((inc as { id: string }).id));
+  }
+});
+
+test("phase F extract → approve → partial/full payment without changing March KPIs", () => {
+  const seed = createSeedSnapshot("ws-f-flow");
+  const store = createMemoryCarRentalStore("ws-f-flow", structuredClone(seed));
+  const incomeLenBefore = store.getSnapshot().income.length;
+  const marchBefore = computeDashboardKpis(store.getSnapshot());
+
+  const started = store.startCustomerSampleExtraction("cust-inv-005");
+  assert.equal(started.ok, true);
+  if (!started.ok) return;
+  assert.ok(["Uploaded", "Extracted", "NeedsReview"].includes(started.record.status));
+
+  const extracted = store.runCustomerExtraction(started.record.id);
+  assert.equal(extracted.ok, true);
+  if (!extracted.ok) return;
+
+  // Ensure matching + unique invoice number for approval
+  const uniqueNumber = `CR-TEST-${Date.now().toString(36).toUpperCase()}`;
+  const patched = store.updateCustomerExtraction(extracted.record.id, {
+    invoiceNumber: uniqueNumber,
+  });
+  assert.equal(patched.ok, true);
+  if (!patched.ok) return;
+
+  const approved = store.approveCustomerExtraction(patched.record.id);
+  assert.equal(approved.ok, true);
+  if (!approved.ok) return;
+  assert.equal(approved.record.status, "Approved");
+  assert.equal(approved.invoice.billingPeriod, "2026-12");
+  assert.equal(approved.invoice.source, "CustomerExtraction");
+
+  const outstandingBefore = deriveInvoicePaymentFields(
+    approved.invoice,
+    store.getSnapshot().paymentAllocations ?? [],
+    store.getSnapshot().customerPayments ?? [],
+  ).outstanding;
+  assert.ok(outstandingBefore > 0);
+
+  const partialAmt = Math.min(5000, Math.floor(outstandingBefore / 2));
+  const partial = store.recordCustomerPayment({
+    customerId: approved.invoice.customerId,
+    paymentDate: PHASE_F_AS_OF_DATE,
+    amount: partialAmt,
+    method: "UPI",
+    reference: `UPI-TEST-${Date.now()}`,
+    allocations: [{ invoiceId: approved.invoice.id, amount: partialAmt }],
+  });
+  assert.equal(partial.ok, true);
+  if (!partial.ok) return;
+
+  const afterPartial = deriveInvoicePaymentFields(
+    store.getSnapshot().rentalInvoices!.find((i) => i.id === approved.invoice.id)!,
+    store.getSnapshot().paymentAllocations ?? [],
+    store.getSnapshot().customerPayments ?? [],
+  );
+  assert.equal(afterPartial.collectionStatus, "PartiallyPaid");
+  assert.ok(afterPartial.outstanding > 0);
+
+  const remainder = afterPartial.outstanding;
+  const full = store.recordCustomerPayment({
+    customerId: approved.invoice.customerId,
+    paymentDate: PHASE_F_AS_OF_DATE,
+    amount: remainder,
+    method: "BankTransfer",
+    reference: `NEFT-TEST-${Date.now()}`,
+    allocations: [{ invoiceId: approved.invoice.id, amount: remainder }],
+  });
+  assert.equal(full.ok, true);
+  if (!full.ok) return;
+
+  const afterFull = deriveInvoicePaymentFields(
+    store.getSnapshot().rentalInvoices!.find((i) => i.id === approved.invoice.id)!,
+    store.getSnapshot().paymentAllocations ?? [],
+    store.getSnapshot().customerPayments ?? [],
+  );
+  assert.equal(afterFull.collectionStatus, "FullyPaid");
+  assert.equal(afterFull.outstanding, 0);
+
+  const marchAfter = computeDashboardKpis(store.getSnapshot());
+  assert.equal(marchAfter.monthlyRevenue, marchBefore.monthlyRevenue);
+  assert.equal(marchAfter.operatingExpenses, marchBefore.operatingExpenses);
+  assert.equal(marchAfter.estimatedContribution, marchBefore.estimatedContribution);
+  assert.equal(store.getSnapshot().income.length, incomeLenBefore);
+
+  const agent = store.runCollectionAgent();
+  assert.ok(Array.isArray(agent));
+});
+
+test("phase F soft migrate from v6 preserves B–E and attaches Dec ledgers", () => {
+  const base = createSeedSnapshot("ws-f-mig");
+  const v6 = {
+    ...base,
+    version: 6 as const,
+    rentalInvoices: [] as typeof base.rentalInvoices,
+    customerPayments: [] as typeof base.customerPayments,
+    paymentAllocations: [] as typeof base.paymentAllocations,
+    customerNotifications: [] as typeof base.customerNotifications,
+    customerInvoiceExtractions: [] as typeof base.customerInvoiceExtractions,
+    collectionInvestigations: [] as typeof base.collectionInvestigations,
+  };
+  const incomeBefore = v6.income.length;
+  const expensesBefore = v6.expenses.length;
+  const bookingsBefore = v6.bookings!.length;
+  const ixBefore = v6.invoiceExtractions!.length;
+  const migrated = softMigrateToV7(v6);
+  assert.equal(migrated.version, 7);
+  assert.equal(migrated.income.length, incomeBefore);
+  assert.equal(migrated.expenses.length, expensesBefore);
+  assert.equal(migrated.bookings!.length, bookingsBefore);
+  assert.equal(migrated.invoiceExtractions!.length, ixBefore);
+  assert.ok((migrated.rentalInvoices?.length ?? 0) >= 1);
+  assert.equal(computeDashboardKpis(migrated).monthlyRevenue, 618850);
+  assert.equal(computeDashboardKpis(migrated).operatingExpenses, 288950);
+  assert.equal(computeDashboardKpis(migrated).estimatedContribution, 329900);
 });

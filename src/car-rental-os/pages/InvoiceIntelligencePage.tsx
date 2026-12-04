@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useCarRentalStore } from "../hooks";
 import {
   SAMPLE_INVOICES,
@@ -15,6 +15,7 @@ import {
   saveInvoiceBlob,
 } from "../invoice-docs";
 import type { ExpenseCategory, ExtractedField, InvoiceExtractionRecord, InvoiceExtractionStatus } from "../types";
+import { CustomerInvoiceIntelligencePanel } from "./CustomerInvoiceIntelligencePanel";
 import { SampleInvoicePreview } from "./SampleInvoicePreview";
 import { HoldBanner } from "../ui";
 
@@ -92,6 +93,8 @@ function FieldRow({
 }
 
 export function InvoiceIntelligencePage() {
+  const [params, setParams] = useSearchParams();
+  const mode = params.get("mode") === "customer" ? "customer" : "vendor";
   const { snap, store } = useCarRentalStore();
   const vehicles = snap.vehicles.filter((v) => v.ownershipType === "CompanyOwned");
   const extractions = snap.invoiceExtractions ?? [];
@@ -103,6 +106,35 @@ export function InvoiceIntelligencePage() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const modeSwitcher = (
+    <div className="mb-4 flex flex-wrap gap-2">
+      <button
+        type="button"
+        className={`rounded-full px-4 py-1.5 text-sm font-semibold ${mode === "customer" ? "bg-navy text-white" : "border border-navy/15 text-navy"}`}
+        onClick={() => setParams({ mode: "customer" })}
+      >
+        Customer Rental Invoices
+      </button>
+      <button
+        type="button"
+        className={`rounded-full px-4 py-1.5 text-sm font-semibold ${mode === "vendor" ? "bg-navy text-white" : "border border-navy/15 text-navy"}`}
+        onClick={() => setParams({ mode: "vendor" })}
+      >
+        Vendor Expense Invoices
+      </button>
+    </div>
+  );
+
+  if (mode === "customer") {
+    return (
+      <div className="space-y-4">
+        <HoldBanner />
+        {modeSwitcher}
+        <CustomerInvoiceIntelligencePanel />
+      </div>
+    );
+  }
 
   const rows = useMemo(() => {
     const qq = q.trim().toLowerCase();
@@ -250,9 +282,10 @@ export function InvoiceIntelligencePage() {
   return (
     <div className="space-y-6">
       <HoldBanner />
+      {modeSwitcher}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#C79A2B]">Phase E</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#C79A2B]">Vendor expenses · Phase E</p>
           <h1 className="font-serif text-3xl text-navy">Invoice Intelligence</h1>
           <p className="mt-1 max-w-2xl text-sm text-navy/60">
             Upload vehicle expense invoices, run <strong>{SIMULATED_EXTRACTION_LABEL}</strong>, review

@@ -1,8 +1,10 @@
 import { createSeedSnapshot } from "./data.ts";
+import { DEFAULT_NOTIFICATION_TEMPLATES } from "./notifications.ts";
+import { buildPhaseFSeed } from "./phase-f-seed.ts";
 import type { CarRentalStoreSnapshot } from "./types.ts";
 
 export const STORAGE_PREFIX = "car-rental-os:v1:";
-export const SNAPSHOT_VERSION = 6 as const;
+export const SNAPSHOT_VERSION = 7 as const;
 
 /** Minimal key/value surface so Node tests can exercise migration without a browser. */
 export type CarRentalStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -32,20 +34,37 @@ function normalizeSnapshot(parsed: CarRentalStoreSnapshot): CarRentalStoreSnapsh
     maintenanceEvents: parsed.maintenanceEvents ?? [],
     rentalAgreements: parsed.rentalAgreements ?? [],
     invoiceExtractions: parsed.invoiceExtractions ?? [],
+    rentalInvoices: parsed.rentalInvoices ?? [],
+    customerPayments: parsed.customerPayments ?? [],
+    paymentAllocations: parsed.paymentAllocations ?? [],
+    customerNotifications: parsed.customerNotifications ?? [],
+    notificationTemplates: parsed.notificationTemplates ?? [],
+    customerInvoiceExtractions: parsed.customerInvoiceExtractions ?? [],
+    collectionInvestigations: parsed.collectionInvestigations ?? [],
   };
 }
 
 /**
- * Non-destructive soft migrate toward v6:
- * - keep Phase B–D operational data
- * - attach missing rentalAgreements / invoiceExtractions from seed when absent
+ * Additive soft migrate to v7:
+ * - keep Phase B–E operational data (including March income / legacy receivables)
+ * - attach missing agreements / vendor extractions / Phase F ledgers from seed when absent
  */
-export function softMigrateToV6(existing: CarRentalStoreSnapshot): CarRentalStoreSnapshot {
+export function softMigrateToV7(existing: CarRentalStoreSnapshot): CarRentalStoreSnapshot {
   const seed = createSeedSnapshot(existing.workspaceId);
   const normalized = normalizeSnapshot(existing);
+  const phaseFMissing = (normalized.rentalInvoices?.length ?? 0) === 0;
+  const phaseF = phaseFMissing
+    ? buildPhaseFSeed({
+        workspaceId: existing.workspaceId,
+        customers: normalized.customers?.length ? normalized.customers : (seed.customers ?? []),
+        vehicles: normalized.vehicles.length ? normalized.vehicles : seed.vehicles,
+        bookings: normalized.bookings?.length ? normalized.bookings : (seed.bookings ?? []),
+      })
+    : null;
+
   return {
     ...normalized,
-    version: 6,
+    version: 7,
     rentalAgreements:
       (normalized.rentalAgreements?.length ?? 0) > 0
         ? normalized.rentalAgreements
@@ -54,19 +73,38 @@ export function softMigrateToV6(existing: CarRentalStoreSnapshot): CarRentalStor
       (normalized.invoiceExtractions?.length ?? 0) > 0
         ? normalized.invoiceExtractions
         : (seed.invoiceExtractions ?? []),
+    rentalInvoices: phaseF ? phaseF.rentalInvoices : normalized.rentalInvoices,
+    customerPayments: phaseF ? phaseF.customerPayments : normalized.customerPayments,
+    paymentAllocations: phaseF ? phaseF.paymentAllocations : normalized.paymentAllocations,
+    customerNotifications: phaseF ? phaseF.customerNotifications : normalized.customerNotifications,
+    notificationTemplates:
+      (normalized.notificationTemplates?.length ?? 0) > 0
+        ? normalized.notificationTemplates
+        : DEFAULT_NOTIFICATION_TEMPLATES,
+    customerInvoiceExtractions: phaseF
+      ? phaseF.customerInvoiceExtractions
+      : normalized.customerInvoiceExtractions,
+    collectionInvestigations: phaseF
+      ? phaseF.collectionInvestigations
+      : normalized.collectionInvestigations,
   };
 }
 
-/** @deprecated use softMigrateToV6 */
+/** @deprecated use softMigrateToV7 */
+export function softMigrateToV6(existing: CarRentalStoreSnapshot): CarRentalStoreSnapshot {
+  return softMigrateToV7(existing);
+}
+
+/** @deprecated use softMigrateToV7 */
 export function softMigrateV4ToV5(existing: CarRentalStoreSnapshot): CarRentalStoreSnapshot {
-  return softMigrateToV6(existing);
+  return softMigrateToV7(existing);
 }
 
 /**
  * Resolve local snapshot without silently overwriting older versions.
  * - Missing key → fresh seed
- * - Matching v6 → load as-is
- * - v4/v5 → additive soft-migrate to v6
+ * - Matching v7 → load as-is
+ * - v4/v5/v6 → additive soft-migrate to v7
  * - v1–v3 / mismatch → pending confirm before destructive reseed
  */
 export function bootstrapSnapshot(
@@ -91,8 +129,8 @@ export function bootstrapSnapshot(
         },
       };
     }
-    if (parsed.version === 4 || parsed.version === 5) {
-      return { kind: "current", snap: softMigrateToV6(parsed) };
+    if (parsed.version === 4 || parsed.version === 5 || parsed.version === 6) {
+      return { kind: "current", snap: softMigrateToV7(parsed) };
     }
     if (parsed.version !== SNAPSHOT_VERSION) {
       return {
@@ -132,7 +170,7 @@ export function loadSnapshotFromStorage(
     if (raw) {
       try {
         const parsed = JSON.parse(raw) as CarRentalStoreSnapshot;
-        if (parsed?.version === 4 || parsed?.version === 5) {
+        if (parsed?.version === 4 || parsed?.version === 5 || parsed?.version === 6) {
           storage.setItem(storageKey(workspaceId), JSON.stringify(boot.snap));
         }
       } catch {
