@@ -3,22 +3,14 @@
 // IndexedDbAdapter in local/offline mode.
 
 import { createStorageAdapter, type StorageAdapter } from "../integrations/service/storage.ts";
-
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-
-const isSupabaseConfigured =
-  !!SUPABASE_URL &&
-  !!SUPABASE_KEY &&
-  SUPABASE_URL !== "https://your-project-ref.supabase.co" &&
-  SUPABASE_KEY !== "PASTE_YOUR_PUBLISHABLE_KEY_HERE";
+import { isSupabaseConfigured } from "./demoMode.ts";
 
 let _adapter: StorageAdapter | null = null;
 
 export function getAdapter(): StorageAdapter {
   if (_adapter) return _adapter;
 
-  if (isSupabaseConfigured) {
+  if (isSupabaseConfigured()) {
     // Dynamic import keeps Supabase client out of test bundles
     const { supabase } = await_supabase();
     _adapter = createStorageAdapter(supabase);
@@ -41,7 +33,7 @@ function await_supabase() {
 export function registerSupabaseClient(
   client: import("@supabase/supabase-js").SupabaseClient,
 ) {
-  if (isSupabaseConfigured) {
+  if (isSupabaseConfigured()) {
     _adapter = createStorageAdapter(client);
     (globalThis as Record<string, unknown>).__supabase_client = client;
   }

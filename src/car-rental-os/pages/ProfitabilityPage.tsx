@@ -1,13 +1,17 @@
 import { useState } from "react";
-import { currentPeriod, formatMoney, vehicleProfitabilityForPeriod } from "../calc";
+import { formatMoney, resolveDemoPeriod, vehicleProfitabilityForPeriod } from "../calc";
 import { useCarRentalStore } from "../hooks";
 import { Field, HoldBanner, Panel, inputClass } from "../ui";
 
 export function ProfitabilityPage() {
   const { snap } = useCarRentalStore();
-  const [period, setPeriod] = useState(currentPeriod());
+  const [period, setPeriod] = useState(() => resolveDemoPeriod(snap));
+  const companyFirst = [...snap.vehicles].sort((a, b) => {
+    if (a.ownershipType === b.ownershipType) return a.code.localeCompare(b.code);
+    return a.ownershipType === "CompanyOwned" ? -1 : 1;
+  });
   const rows = vehicleProfitabilityForPeriod(
-    snap.vehicles,
+    companyFirst,
     snap.owners,
     snap.agreements,
     snap.income,
@@ -20,7 +24,7 @@ export function ProfitabilityPage() {
       <HoldBanner />
       <Panel
         title="Vehicle-wise profitability"
-        subtitle="Income − fixed owner rent − vehicle expenses (no revenue share)"
+        subtitle="Company fleet contribution uses income − opex (owner rent is ₹0). Legacy third-party rows still subtract fixed owner rent."
         action={
           <Field label="Period">
             <input className={inputClass} type="month" value={period} onChange={(e) => setPeriod(e.target.value)} />

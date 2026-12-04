@@ -1,4 +1,5 @@
-import { HoldBanner, Panel } from "../ui";
+import { Link } from "react-router-dom";
+import { HoldBanner, Panel, btnPrimary } from "../ui";
 
 const SCHEMAS = [
   ["Customer", "Driving licence, passport, identity"],
@@ -14,24 +15,36 @@ export function DocumentsPage() {
     <div className="space-y-6">
       <HoldBanner />
       <Panel
-        title="Document intelligence (planned)"
-        subtitle="Shared scanner UX · secured server-side OCR inside RealestateERP only"
+        title="Document centre"
+        subtitle="Schema inventory · Phase E invoice intelligence is live in demo mode"
+        action={
+          <Link to="/car-rental-os/invoice-intelligence" className={btnPrimary}>
+            Open Invoice Intelligence
+          </Link>
+        }
       >
         <div className="rounded-xl border border-dashed border-navy/20 bg-[#F8F6F0] p-6">
-          <p className="font-serif text-lg text-navy">Extraction workspace placeholder</p>
+          <p className="font-serif text-lg text-navy">Vehicle expense invoices</p>
           <p className="mt-2 max-w-2xl text-sm text-navy/65">
-            M1 ships schema inventory and navigation only. Live OCR will use a RealestateERP
-            server-side extract endpoint (pattern proven in invoiceflowagent). Do not modify
-            finreportaicommercial or stockaudit-main. No API keys are embedded here.
+            Phase E ships a local <strong>Simulated AI Extraction — Demo Mode</strong> workspace for
+            fuel, repair, servicing and insurance bills. Upload or use sample invoices, review with
+            source evidence, then save into the vehicle expense register. No live OCR, external AI
+            APIs, or production storage.
           </p>
           <div className="mt-6 grid gap-4 md:grid-cols-2">
             <div className="rounded-xl border border-navy/10 bg-white p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-navy/45">Left pane</p>
-              <p className="mt-2 text-sm text-navy">Original document preview (PDF / image)</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-navy/45">
+                Left pane
+              </p>
+              <p className="mt-2 text-sm text-navy">Original document preview (PDF / image / sample SVG)</p>
             </div>
             <div className="rounded-xl border border-navy/10 bg-white p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-navy/45">Right pane</p>
-              <p className="mt-2 text-sm text-navy">Extracted fields · confidence · human approval</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-navy/45">
+                Right pane
+              </p>
+              <p className="mt-2 text-sm text-navy">
+                Extracted fields · confidence · human review · GST arithmetic validation
+              </p>
             </div>
           </div>
         </div>

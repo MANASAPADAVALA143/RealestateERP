@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { formatMoney } from "../calc";
 import { useCarRentalStore } from "../hooks";
 import type { CurrencyCode, ExpenseCategory } from "../types";
@@ -40,9 +41,14 @@ export function ExpensesPage() {
         title="Vehicle expenses"
         subtitle="Maintenance, fuel, insurance and other costs attributed to fleet units"
         action={
-          <button type="button" className={btnPrimary} onClick={() => setOpen((v) => !v)}>
-            {open ? "Close form" : "Add expense"}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/car-rental-os/invoice-intelligence" className={btnGhost}>
+              Invoice Intelligence
+            </Link>
+            <button type="button" className={btnPrimary} onClick={() => setOpen((v) => !v)}>
+              {open ? "Close form" : "Add expense"}
+            </button>
+          </div>
         }
       >
         {open && (
@@ -92,6 +98,7 @@ export function ExpensesPage() {
                 <th className="py-2 pr-3 font-semibold">Vehicle</th>
                 <th className="py-2 pr-3 font-semibold">Category</th>
                 <th className="py-2 pr-3 font-semibold">Vendor</th>
+                <th className="py-2 pr-3 font-semibold">Invoice</th>
                 <th className="py-2 pr-3 font-semibold">Description</th>
                 <th className="py-2 font-semibold">Amount</th>
               </tr>
@@ -103,6 +110,17 @@ export function ExpensesPage() {
                   <td className="py-3 pr-3 font-medium text-navy">{vehicleLabel(e.vehicleId)}</td>
                   <td className="py-3 pr-3 text-navy/70">{e.category}</td>
                   <td className="py-3 pr-3 text-navy/70">{e.vendor || "—"}</td>
+                  <td className="py-3 pr-3 text-navy/70">
+                    {e.invoiceNumber || "—"}
+                    {e.sourceExtractionId ? (
+                      <Link
+                        to="/car-rental-os/invoice-intelligence"
+                        className="mt-0.5 block text-[11px] font-medium text-[#C79A2B]"
+                      >
+                        via extraction
+                      </Link>
+                    ) : null}
+                  </td>
                   <td className="py-3 pr-3 text-navy/60">{e.description || "—"}</td>
                   <td className="py-3 font-semibold text-navy">{formatMoney(e.amount, e.currency)}</td>
                 </tr>

@@ -14,7 +14,17 @@ import {
   ChevronRight,
   Landmark,
   Wrench,
+  CalendarDays,
+  Contact,
+  Receipt,
+  HandCoins,
+  Bell,
+  ScrollText,
+  Bot,
+  CircleDollarSign,
 } from "lucide-react";
+import { useCarRentalStore } from "./hooks";
+import { MigrationConfirmDialog } from "./ui";
 
 interface NavItem {
   to: string;
@@ -35,63 +45,98 @@ const navGroups: NavGroup[] = [
   {
     label: "Command",
     icon: LayoutDashboard,
-    items: [{ to: BASE, label: "Command Centre", icon: LayoutDashboard }],
+    items: [{ to: BASE, label: "Executive Dashboard", icon: LayoutDashboard }],
   },
   {
-    label: "Fleet",
+    label: "Fleet Operations",
     icon: Car,
     items: [
-      { to: `${BASE}/owners`, label: "Vehicle Owners", icon: Users, tag: "new" },
-      { to: `${BASE}/vehicles`, label: "Fleet Register", icon: Car, tag: "new" },
-    ],
-  },
-  {
-    label: "Owner Rent",
-    icon: FileText,
-    items: [
-      { to: `${BASE}/agreements`, label: "Fixed Rent Agreements", icon: FileText, tag: "new" },
-      { to: `${BASE}/settlements`, label: "Owner Settlements", icon: Wallet, tag: "new" },
+      { to: `${BASE}/vehicles`, label: "Fleet Register", icon: Car },
+      { to: `${BASE}/customers`, label: "Customers", icon: Contact },
+      { to: `${BASE}/bookings`, label: "Bookings", icon: CalendarDays },
+      { to: `${BASE}/rental-agreements`, label: "Rental Agreements", icon: FileText, tag: "new" },
     ],
   },
   {
     label: "Finance",
     icon: Landmark,
     items: [
-      { to: `${BASE}/profitability`, label: "Vehicle Profitability", icon: PieChart, tag: "new" },
+      { to: `${BASE}/finance`, label: "Finance Overview", icon: Landmark },
+      { to: `${BASE}/profitability`, label: "Vehicle Profitability", icon: PieChart },
       { to: `${BASE}/expenses`, label: "Vehicle Expenses", icon: Wrench },
-      { to: `${BASE}/finance`, label: "Finance Dashboard", icon: Landmark },
+      { to: `${BASE}/rental-billing`, label: "Rental Billing", icon: Receipt, tag: "new" },
+      { to: `${BASE}/accounts-receivable`, label: "Accounts Receivable", icon: CircleDollarSign, tag: "new" },
+      { to: `${BASE}/collections`, label: "Collections", icon: HandCoins, tag: "new" },
+      { to: `${BASE}/customer-statements`, label: "Customer Statements", icon: ScrollText, tag: "new" },
+      { to: `${BASE}/notifications`, label: "Notifications", icon: Bell, tag: "new" },
+      { to: `${BASE}/receivables-agent`, label: "Collections Agent", icon: Bot, tag: "new" },
+      { to: `${BASE}/invoice-intelligence`, label: "Invoice Intelligence", icon: ScanLine, tag: "new" },
     ],
   },
   {
     label: "Documents",
     icon: ScanLine,
-    items: [{ to: `${BASE}/documents`, label: "Document Intelligence", icon: ScanLine }],
+    items: [
+      { to: `${BASE}/documents`, label: "Document Centre", icon: ScanLine },
+      { to: `${BASE}/invoice-intelligence`, label: "Invoice Intelligence", icon: ScanLine, tag: "new" },
+    ],
+  },
+  {
+    label: "Legacy (M1)",
+    icon: Users,
+    items: [
+      { to: `${BASE}/owners`, label: "Vehicle Owners", icon: Users },
+      { to: `${BASE}/agreements`, label: "Owner Rent Agreements", icon: FileText },
+      { to: `${BASE}/settlements`, label: "Owner Settlements", icon: Wallet },
+    ],
   },
 ];
 
 function resolveTitle(pathname: string): { title: string; section: string } {
   const map: Record<string, { title: string; section: string }> = {
-    [BASE]: { title: "Car Rental Command Centre", section: "Command" },
-    [`${BASE}/owners`]: { title: "Vehicle Owners", section: "Fleet" },
-    [`${BASE}/vehicles`]: { title: "Fleet Register", section: "Fleet" },
-    [`${BASE}/agreements`]: { title: "Fixed Rent Agreements", section: "Owner Rent" },
-    [`${BASE}/settlements`]: { title: "Owner Settlements", section: "Owner Rent" },
+    [BASE]: { title: "Executive Dashboard", section: "Command" },
+    [`${BASE}/owners`]: { title: "Vehicle Owners", section: "Legacy (M1)" },
+    [`${BASE}/vehicles`]: { title: "Fleet Register", section: "Fleet Operations" },
+    [`${BASE}/customers`]: { title: "Customers", section: "Fleet Operations" },
+    [`${BASE}/bookings`]: { title: "Bookings", section: "Fleet Operations" },
+    [`${BASE}/rental-agreements`]: { title: "Customer Rental Agreements", section: "Fleet Operations" },
+    [`${BASE}/agreements`]: { title: "Owner Rent Agreements", section: "Legacy (M1)" },
+    [`${BASE}/settlements`]: { title: "Owner Settlements", section: "Legacy (M1)" },
     [`${BASE}/profitability`]: { title: "Vehicle Profitability", section: "Finance" },
     [`${BASE}/expenses`]: { title: "Vehicle Expenses", section: "Finance" },
-    [`${BASE}/finance`]: { title: "Finance Dashboard", section: "Finance" },
-    [`${BASE}/documents`]: { title: "Document Intelligence", section: "Documents" },
+    [`${BASE}/finance`]: { title: "Finance Overview", section: "Finance" },
+    [`${BASE}/rental-billing`]: { title: "Rental Billing", section: "Finance" },
+    [`${BASE}/accounts-receivable`]: { title: "Accounts Receivable", section: "Finance" },
+    [`${BASE}/collections`]: { title: "Collections", section: "Finance" },
+    [`${BASE}/customer-statements`]: { title: "Customer Statements", section: "Finance" },
+    [`${BASE}/notifications`]: { title: "Notifications", section: "Finance" },
+    [`${BASE}/receivables-agent`]: { title: "Collections Agent", section: "Finance" },
+    [`${BASE}/documents`]: { title: "Document Centre", section: "Documents" },
+    [`${BASE}/invoice-intelligence`]: { title: "Invoice Intelligence", section: "Finance" },
   };
   return map[pathname] ?? { title: "Car Rental OS", section: "Gnanova Pro" };
 }
 
 export function CarRentalOsShell() {
   const location = useLocation();
+  const { store } = useCarRentalStore();
+  const [pendingUpgrade, setPendingUpgrade] = useState(() => store.getPendingUpgrade());
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
-    new Set(["Command", "Fleet", "Owner Rent"]),
+    new Set(["Command", "Fleet Operations", "Finance"]),
   );
-  const { title, section } = resolveTitle(location.pathname);
+  const { title, section } = resolveTitle(
+    location.pathname.startsWith(`${BASE}/vehicles/`)
+      ? `${BASE}/vehicles`
+      : location.pathname.startsWith(`${BASE}/customers/`)
+        ? `${BASE}/customers`
+        : location.pathname.startsWith(`${BASE}/rental-agreements/`)
+          ? `${BASE}/rental-agreements`
+          : location.pathname.startsWith(`${BASE}/rental-billing/`)
+            ? `${BASE}/rental-billing`
+            : location.pathname,
+  );
 
   useEffect(() => {
     setOpen(false);
@@ -127,6 +172,19 @@ export function CarRentalOsShell() {
 
   return (
     <div className="min-h-screen bg-[#F8F6F0]">
+      {pendingUpgrade && (
+        <MigrationConfirmDialog
+          fromVersion={pendingUpgrade.fromVersion}
+          onConfirm={() => {
+            store.confirmPendingUpgrade();
+            setPendingUpgrade(null);
+          }}
+          onCancel={() => {
+            store.cancelPendingUpgrade();
+            setPendingUpgrade(null);
+          }}
+        />
+      )}
       {open && (
         <button
           type="button"
@@ -252,7 +310,7 @@ export function CarRentalOsShell() {
 
         <div className={`border-t border-white/10 px-4 py-3 ${collapsed ? "lg:hidden" : ""}`}>
           <p className="text-[11px] text-white/40">Gnanova Pro AI Technologies</p>
-          <p className="mt-0.5 text-[11px] text-[#C79A2B]/80">Car Rental OS · Fixed Owner Rent · M1</p>
+          <p className="mt-0.5 text-[11px] text-[#C79A2B]/80">Car Rental OS · Company fleet demo</p>
         </div>
       </aside>
 
@@ -272,8 +330,13 @@ export function CarRentalOsShell() {
             </p>
             <h1 className="truncate font-serif text-xl text-navy md:text-2xl">{title}</h1>
           </div>
-          <span className="hidden rounded-full border border-[#C79A2B]/30 bg-[#C79A2B]/5 px-3 py-1.5 text-xs font-medium text-navy sm:inline">
-            Isolated · Not property Rental OS
+          <span className="hidden items-center gap-2 sm:flex">
+            <span className="rounded-full border border-[#00D4AA]/35 bg-[#00D4AA]/10 px-3 py-1.5 text-xs font-medium text-navy">
+              Demo · Company-owned fleet
+            </span>
+            <span className="rounded-full border border-[#C79A2B]/30 bg-[#C79A2B]/5 px-3 py-1.5 text-xs font-medium text-navy">
+              Isolated · Not property Rental OS
+            </span>
           </span>
         </header>
 
@@ -281,7 +344,7 @@ export function CarRentalOsShell() {
           <div className="mx-auto max-w-[1440px] space-y-6">
             <Outlet />
             <p className="pt-2 text-center text-[11px] tracking-wide text-navy/40">
-              Gnanova Pro · Car Rental OS · Fixed monthly owner rent · Demo workspace data
+              Gnanova Pro · Car Rental OS · Company-owned fleet demonstration · Local demo data
             </p>
           </div>
         </main>

@@ -67,12 +67,26 @@ import { CarRentalOsShell } from "@/car-rental-os/CarRentalOsShell";
 import { CarRentalCommandCentrePage } from "@/car-rental-os/pages/CommandCentrePage";
 import { OwnersPage as CarOwnersPage } from "@/car-rental-os/pages/OwnersPage";
 import { VehiclesPage as CarVehiclesPage } from "@/car-rental-os/pages/VehiclesPage";
+import { VehicleDetailPage as CarVehicleDetailPage } from "@/car-rental-os/pages/VehicleDetailPage";
+import { CustomersPage as CarCustomersPage } from "@/car-rental-os/pages/CustomersPage";
+import { CustomerDetailPage as CarCustomerDetailPage } from "@/car-rental-os/pages/CustomerDetailPage";
+import { BookingsPage as CarBookingsPage } from "@/car-rental-os/pages/BookingsPage";
+import { RentalAgreementsPage as CarRentalAgreementsPage } from "@/car-rental-os/pages/RentalAgreementsPage";
+import { RentalAgreementDetailPage as CarRentalAgreementDetailPage } from "@/car-rental-os/pages/RentalAgreementDetailPage";
 import { AgreementsPage as CarAgreementsPage } from "@/car-rental-os/pages/AgreementsPage";
 import { SettlementsPage as CarSettlementsPage } from "@/car-rental-os/pages/SettlementsPage";
 import { ProfitabilityPage as CarProfitabilityPage } from "@/car-rental-os/pages/ProfitabilityPage";
 import { ExpensesPage as CarExpensesPage } from "@/car-rental-os/pages/ExpensesPage";
 import { FinanceDashboardPage as CarFinanceDashboardPage } from "@/car-rental-os/pages/FinanceDashboardPage";
 import { DocumentsPage as CarDocumentsPage } from "@/car-rental-os/pages/DocumentsPage";
+import { InvoiceIntelligencePage as CarInvoiceIntelligencePage } from "@/car-rental-os/pages/InvoiceIntelligencePage";
+import { RentalBillingPage as CarRentalBillingPage } from "@/car-rental-os/pages/RentalBillingPage";
+import { RentalInvoiceDetailPage as CarRentalInvoiceDetailPage } from "@/car-rental-os/pages/RentalInvoiceDetailPage";
+import { AccountsReceivablePage as CarAccountsReceivablePage } from "@/car-rental-os/pages/AccountsReceivablePage";
+import { CollectionsPage as CarCollectionsPage } from "@/car-rental-os/pages/CollectionsPage";
+import { NotificationsPage as CarNotificationsPage } from "@/car-rental-os/pages/NotificationsPage";
+import { CustomerStatementsPage as CarCustomerStatementsPage } from "@/car-rental-os/pages/CustomerStatementsPage";
+import { ReceivablesAgentPage as CarReceivablesAgentPage } from "@/car-rental-os/pages/ReceivablesAgentPage";
 import { MaintenanceDashboard } from "@/ops/ui/MaintenanceDashboard";
 import { MaintenanceRequestsPage, NewMaintenanceRequestPage } from "@/ops/ui/MaintenanceRequestsPage";
 import { WorkOrdersPage, NewWorkOrderPage } from "@/ops/ui/WorkOrdersPage";
@@ -127,18 +141,22 @@ import { ConsolPLPage, ConsolBSPage, ConsolTBPage } from "@/bud/ui/Consolidation
 import { ICPage } from "@/bud/ui/ICPage";
 import { VariancePage } from "@/bud/ui/VariancePage";
 import { useAuth } from "@/lib/AuthContext.tsx";
+import { isLocalDemoMode } from "@/lib/demoMode.ts";
 import { LoginPage } from "@/lib/LoginPage.tsx";
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const { session, loading } = useAuth();
-  if (loading) {
+  // Local Vite + published customer demos (no real Supabase) must open without login.
+  // Builds with real VITE_SUPABASE_* still require an authenticated session.
+  const allowLocalDemo = isLocalDemoMode();
+  if (loading && !allowLocalDemo) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F8F6F0]">
         <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#C79A2B] border-t-transparent" />
       </div>
     );
   }
-  if (!session) return <LoginPage />;
+  if (!session && !allowLocalDemo) return <LoginPage />;
   return <>{children}</>;
 }
 
@@ -331,12 +349,26 @@ export default function App() {
           <Route index element={<CarRentalCommandCentrePage />} />
           <Route path="owners" element={<CarOwnersPage />} />
           <Route path="vehicles" element={<CarVehiclesPage />} />
+          <Route path="vehicles/:vehicleId" element={<CarVehicleDetailPage />} />
+          <Route path="customers" element={<CarCustomersPage />} />
+          <Route path="customers/:customerId" element={<CarCustomerDetailPage />} />
+          <Route path="bookings" element={<CarBookingsPage />} />
+          <Route path="rental-agreements" element={<CarRentalAgreementsPage />} />
+          <Route path="rental-agreements/:agreementId" element={<CarRentalAgreementDetailPage />} />
           <Route path="agreements" element={<CarAgreementsPage />} />
           <Route path="settlements" element={<CarSettlementsPage />} />
           <Route path="profitability" element={<CarProfitabilityPage />} />
           <Route path="expenses" element={<CarExpensesPage />} />
           <Route path="finance" element={<CarFinanceDashboardPage />} />
+          <Route path="rental-billing" element={<CarRentalBillingPage />} />
+          <Route path="rental-billing/:invoiceId" element={<CarRentalInvoiceDetailPage />} />
+          <Route path="accounts-receivable" element={<CarAccountsReceivablePage />} />
+          <Route path="collections" element={<CarCollectionsPage />} />
+          <Route path="notifications" element={<CarNotificationsPage />} />
+          <Route path="customer-statements" element={<CarCustomerStatementsPage />} />
+          <Route path="receivables-agent" element={<CarReceivablesAgentPage />} />
           <Route path="documents" element={<CarDocumentsPage />} />
+          <Route path="invoice-intelligence" element={<CarInvoiceIntelligencePage />} />
         </Route>
         <Route path="/estate" element={<EstateLandingPage />} />
         <Route path="/estate/login" element={<EstateLoginPage />} />
