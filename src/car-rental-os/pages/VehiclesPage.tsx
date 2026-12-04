@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useCarRentalStore } from "../hooks";
 import type { CurrencyCode, Market, OwnershipType, VehicleStatus } from "../types";
-import { Field, HoldBanner, Panel, StatusPill, btnGhost, btnPrimary, inputClass } from "../ui";
+import { Field, HoldBanner, MigrationWarningBanner, Panel, StatusPill, btnGhost, btnPrimary, inputClass } from "../ui";
 
 export function VehiclesPage() {
   const { snap, store } = useCarRentalStore();
@@ -14,7 +15,7 @@ export function VehiclesPage() {
     year: new Date().getFullYear(),
     color: "",
     vin: "",
-    ownershipType: "ThirdParty" as OwnershipType,
+    ownershipType: "CompanyOwned" as OwnershipType,
     ownerId: "" as string,
     market: "india" as Market,
     currency: "INR" as CurrencyCode,
@@ -42,9 +43,10 @@ export function VehiclesPage() {
   return (
     <div className="space-y-6">
       <HoldBanner />
+      <MigrationWarningBanner />
       <Panel
         title="Fleet register"
-        subtitle="Company-owned and third-party vehicles"
+        subtitle="Company-owned and third-party vehicles · open a row for full Phase C profile"
         action={
           <button type="button" className={btnPrimary} onClick={() => setOpen((v) => !v)}>
             {open ? "Close form" : "Register vehicle"}
@@ -94,6 +96,7 @@ export function VehiclesPage() {
               <select className={inputClass} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as VehicleStatus })}>
                 <option>Available</option>
                 <option>OnRent</option>
+                <option>Reserved</option>
                 <option>Maintenance</option>
                 <option>Inactive</option>
               </select>
@@ -138,10 +141,16 @@ export function VehiclesPage() {
             <tbody>
               {snap.vehicles.map((v) => (
                 <tr key={v.id} className="border-b border-navy/5">
-                  <td className="py-3 pr-3 font-medium text-navy">{v.code}</td>
+                  <td className="py-3 pr-3">
+                    <Link className="font-medium text-[#C79A2B]" to={`/car-rental-os/vehicles/${v.id}`}>
+                      {v.code}
+                    </Link>
+                  </td>
                   <td className="py-3 pr-3">
                     <div className="font-medium text-navy">{v.make} {v.model}</div>
-                    <div className="text-xs text-navy/50">{v.year} · {v.odometerKm.toLocaleString()} km</div>
+                    <div className="text-xs text-navy/50">
+                      {v.year} · {v.category ?? "—"} · {v.odometerKm.toLocaleString()} km
+                    </div>
                   </td>
                   <td className="py-3 pr-3 text-navy/80">{v.registrationNumber}</td>
                   <td className="py-3 pr-3 text-navy/70">{ownerName(v.ownerId)}</td>

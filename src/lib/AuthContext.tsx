@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
+import { isLocalDemoMode } from "./demoMode.ts";
 import { supabase } from "./supabase.ts";
 import { registerSupabaseClient } from "./serviceAdapter.ts";
 
@@ -22,6 +23,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (isLocalDemoMode()) {
+      setSession(null);
+      setLoading(false);
+      return;
+    }
+
     registerSupabaseClient(supabase);
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
@@ -36,16 +43,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signIn = async (email: string, password: string) => {
+    if (isLocalDemoMode()) return { error: "Demo mode — sign-in disabled" };
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     return { error: error?.message ?? null };
   };
 
   const signUp = async (email: string, password: string) => {
+    if (isLocalDemoMode()) return { error: "Demo mode — sign-up disabled" };
     const { error } = await supabase.auth.signUp({ email, password });
     return { error: error?.message ?? null };
   };
 
   const signOut = async () => {
+    if (isLocalDemoMode()) return;
     await supabase.auth.signOut();
   };
 

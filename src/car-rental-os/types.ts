@@ -1,10 +1,10 @@
-/** Car Rental OS — Fixed Owner Rent milestone types (isolated from property Rental OS). */
+/** Car Rental OS — types (M1 owner-rent preserved; Phase B–D demo modules). */
 
 export type Market = "india" | "uae";
 export type CurrencyCode = "INR" | "AED";
 
 export type OwnerStatus = "Draft" | "Active" | "Suspended" | "Closed";
-export type VehicleStatus = "Available" | "OnRent" | "Maintenance" | "Inactive";
+export type VehicleStatus = "Available" | "OnRent" | "Maintenance" | "Inactive" | "Reserved";
 export type OwnershipType = "CompanyOwned" | "ThirdParty";
 export type AgreementStatus = "Draft" | "Active" | "Expired" | "Terminated";
 export type SettlementStatus = "Draft" | "Payable" | "Paid" | "Cancelled";
@@ -14,7 +14,34 @@ export type ExpenseCategory =
   | "Insurance"
   | "Registration"
   | "Tyres"
+  | "Cleaning"
+  | "Permits"
   | "Other";
+
+export type VehicleCategory = "Sedan" | "SUV" | "MPV" | "Hatchback" | "Luxury" | "Van";
+export type FuelType = "Petrol" | "Diesel" | "Hybrid" | "Electric" | "CNG";
+export type TransmissionType = "Manual" | "Automatic";
+
+export type CustomerType = "Individual" | "Corporate";
+export type CustomerStatus = "Active" | "Inactive" | "Blocked";
+export type BookingStatus = "Draft" | "Confirmed" | "Reserved" | "Active" | "Completed" | "Cancelled";
+
+/** Customer rental contract lifecycle (Phase D) — distinct from M1 OwnerRentAgreement. */
+export type CustomerRentalAgreementStatus =
+  | "Draft"
+  | "PendingApproval"
+  | "Approved"
+  | "Active"
+  | "Completed"
+  | "Cancelled"
+  | "Expired"
+  | "Rejected";
+
+export type CustomerRentalApprovalStatus =
+  | "NotSubmitted"
+  | "Pending"
+  | "Approved"
+  | "Rejected";
 
 export interface VehicleOwner {
   id: string;
@@ -31,6 +58,19 @@ export interface VehicleOwner {
   market: Market;
   status: OwnerStatus;
   notes: string;
+  createdAt: string;
+}
+
+export interface MaintenanceEvent {
+  id: string;
+  workspaceId: string;
+  vehicleId: string;
+  serviceDate: string;
+  odometerKm: number;
+  description: string;
+  vendor: string;
+  cost: number;
+  currency: CurrencyCode;
   createdAt: string;
 }
 
@@ -54,9 +94,125 @@ export interface Vehicle {
   rcExpiry: string;
   notes: string;
   createdAt: string;
+  /** Phase B/C enrichments (optional for legacy M1 rows) */
+  variant?: string;
+  category?: VehicleCategory;
+  fuelType?: FuelType;
+  transmission?: TransmissionType;
+  seatingCapacity?: number;
+  purchaseDate?: string;
+  purchaseValue?: number;
+  nextServiceDue?: string;
+  /** Phase C */
+  permitExpiry?: string;
+  lastServiceDate?: string;
+  dailyRate?: number;
 }
 
-/** Fixed monthly rent agreement between operator and third-party owner. No revenue share. */
+export interface Customer {
+  id: string;
+  workspaceId: string;
+  code: string;
+  type: CustomerType;
+  name: string;
+  legalName: string;
+  phone: string;
+  email: string;
+  addressLine1: string;
+  addressLine2: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  taxId: string;
+  /** Licence / KYC metadata only — no file upload or OCR */
+  licenceNumber: string;
+  licenceExpiry: string;
+  kycDocumentType: string;
+  kycDocumentRef: string;
+  kycVerified: boolean;
+  status: CustomerStatus;
+  notes: string;
+  outstandingBalance: number;
+  currency: CurrencyCode;
+  createdAt: string;
+}
+
+export interface Booking {
+  id: string;
+  workspaceId: string;
+  code: string;
+  customerId: string;
+  vehicleId: string;
+  startDate: string;
+  endDate: string;
+  startTime: string;
+  endTime: string;
+  dailyRate: number;
+  days: number;
+  totalAmount: number;
+  currency: CurrencyCode;
+  status: BookingStatus;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CustomerRentalAgreementActivity {
+  id: string;
+  at: string;
+  action: string;
+  actor: string;
+  note: string;
+  fromStatus?: CustomerRentalAgreementStatus;
+  toStatus?: CustomerRentalAgreementStatus;
+}
+
+/** Customer ↔ company rental contract linked to a booking (Phase D). */
+export interface CustomerRentalAgreement {
+  id: string;
+  workspaceId: string;
+  agreementNumber: string;
+  bookingId: string;
+  customerId: string;
+  vehicleId: string;
+  issueDate: string;
+  startDate: string;
+  endDate: string;
+  rentalRate: number;
+  rentalDurationDays: number;
+  totalRentalAmount: number;
+  currency: CurrencyCode;
+  mileageAllowance: string;
+  fuelPolicy: string;
+  depositTerms: string;
+  lateReturnTerms: string;
+  damageTerms: string;
+  insuranceTerms: string;
+  cancellationTerms: string;
+  additionalTerms: string;
+  companyLegalName: string;
+  companyAddress: string;
+  companyPhone: string;
+  companyEmail: string;
+  customerSnapshotName: string;
+  customerSnapshotPhone: string;
+  customerSnapshotEmail: string;
+  customerSnapshotAddress: string;
+  vehicleSnapshotLabel: string;
+  vehicleSnapshotRegistration: string;
+  status: CustomerRentalAgreementStatus;
+  approvalStatus: CustomerRentalApprovalStatus;
+  approverName: string;
+  approvedAt: string | null;
+  rejectionReason: string;
+  approvalComments: string;
+  activityHistory: CustomerRentalAgreementActivity[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Fixed monthly rent agreement between operator and third-party owner (M1 — preserved). */
 export interface OwnerRentAgreement {
   id: string;
   workspaceId: string;
@@ -85,9 +241,84 @@ export interface VehicleExpense {
   vendor: string;
   description: string;
   createdAt: string;
+  /** Phase E — optional invoice intelligence linkage */
+  invoiceNumber?: string;
+  taxableAmount?: number;
+  cgst?: number;
+  sgst?: number;
+  igst?: number;
+  sourceExtractionId?: string;
 }
 
-/** Customer rental income attributed to a vehicle for a period (collections stub for M1). */
+export type InvoiceExtractionStatus =
+  | "Uploaded"
+  | "ExtractionPending"
+  | "Extracted"
+  | "NeedsReview"
+  | "Reviewed"
+  | "Saved"
+  | "Rejected";
+
+export type ExtractedFieldReviewStatus = "Unreviewed" | "Accepted" | "Corrected" | "Missing";
+
+export interface ExtractedField<T = string> {
+  value: T;
+  confidence: number; // 0–1 simulated
+  reviewStatus: ExtractedFieldReviewStatus;
+  uncertain?: boolean;
+}
+
+export interface InvoiceExtractionActivity {
+  id: string;
+  at: string;
+  action: string;
+  actor: string;
+  note: string;
+  fromStatus?: InvoiceExtractionStatus;
+  toStatus?: InvoiceExtractionStatus;
+}
+
+/** Phase E — local demo invoice intelligence job (simulated extraction). */
+export interface InvoiceExtractionRecord {
+  id: string;
+  workspaceId: string;
+  code: string;
+  status: InvoiceExtractionStatus;
+  sampleId: string | null;
+  fileName: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  /** IndexedDB object key when a real upload blob is stored; samples use null. */
+  blobKey: string | null;
+  supplierName: ExtractedField<string>;
+  supplierGstin: ExtractedField<string>;
+  supplierAddress: ExtractedField<string>;
+  invoiceNumber: ExtractedField<string>;
+  invoiceDate: ExtractedField<string>;
+  dueDate: ExtractedField<string>;
+  vehicleRegistration: ExtractedField<string>;
+  vehicleId: ExtractedField<string>;
+  vehicleLabel: ExtractedField<string>;
+  category: ExtractedField<ExpenseCategory | "">;
+  description: ExtractedField<string>;
+  taxableAmount: ExtractedField<number>;
+  cgst: ExtractedField<number>;
+  sgst: ExtractedField<number>;
+  igst: ExtractedField<number>;
+  totalGst: ExtractedField<number>;
+  invoiceTotal: ExtractedField<number>;
+  paymentStatus: ExtractedField<string>;
+  currency: CurrencyCode;
+  savedExpenseId: string | null;
+  activityHistory: InvoiceExtractionActivity[];
+  createdAt: string;
+  updatedAt: string;
+  extractedAt: string | null;
+  reviewedAt: string | null;
+  savedAt: string | null;
+}
+
+/** Customer rental income attributed to a vehicle for a period. */
 export interface VehicleIncomeEntry {
   id: string;
   workspaceId: string;
@@ -106,7 +337,7 @@ export interface OwnerSettlement {
   agreementId: string;
   ownerId: string;
   vehicleId: string;
-  period: string; // YYYY-MM
+  period: string;
   currency: CurrencyCode;
   fixedRentAmount: number;
   deductions: number;
@@ -117,8 +348,50 @@ export interface OwnerSettlement {
   createdAt: string;
 }
 
+/** Phase B dashboard support — preserved; not full booking module. */
+export interface DemoActiveRental {
+  id: string;
+  workspaceId: string;
+  vehicleId: string;
+  customerName: string;
+  startDate: string;
+  endDate: string;
+  monthlyRate: number;
+  currency: CurrencyCode;
+  status: "Active" | "PendingAgreement";
+}
+
+export interface DemoReceivable {
+  id: string;
+  workspaceId: string;
+  vehicleId: string;
+  customerName: string;
+  invoiceRef: string;
+  amount: number;
+  currency: CurrencyCode;
+  dueDate: string;
+  status: "Open" | "Overdue";
+}
+
+export interface DemoDepositHeld {
+  id: string;
+  workspaceId: string;
+  vehicleId: string;
+  customerName: string;
+  amount: number;
+  currency: CurrencyCode;
+  heldSince: string;
+}
+
 export interface CarRentalStoreSnapshot {
-  version: 1;
+  /**
+   * v2 = Phase B company-owned demo
+   * v3 = Phase C customers + bookings + maintenance
+   * v4 = December 2026 booking demo dates + status as-of alignment
+   * v5 = Phase D customer rental agreements
+   * v6 = Phase E invoice intelligence (simulated extraction)
+   */
+  version: 1 | 2 | 3 | 4 | 5 | 6;
   workspaceId: string;
   owners: VehicleOwner[];
   vehicles: Vehicle[];
@@ -126,6 +399,17 @@ export interface CarRentalStoreSnapshot {
   expenses: VehicleExpense[];
   income: VehicleIncomeEntry[];
   settlements: OwnerSettlement[];
+  activeRentals?: DemoActiveRental[];
+  receivables?: DemoReceivable[];
+  depositsHeld?: DemoDepositHeld[];
+  /** Phase C */
+  customers?: Customer[];
+  bookings?: Booking[];
+  maintenanceEvents?: MaintenanceEvent[];
+  /** Phase D */
+  rentalAgreements?: CustomerRentalAgreement[];
+  /** Phase E */
+  invoiceExtractions?: InvoiceExtractionRecord[];
 }
 
 export interface VehicleProfitabilityRow {
@@ -138,5 +422,24 @@ export interface VehicleProfitabilityRow {
   ownerRent: number;
   expenses: number;
   profit: number;
+  currency: CurrencyCode;
+}
+
+export interface DashboardKpis {
+  period: string;
+  totalVehicles: number;
+  available: number;
+  rented: number;
+  maintenance: number;
+  reserved: number;
+  inactive: number;
+  activeRentals: number;
+  pendingAgreements: number;
+  monthlyRevenue: number;
+  receivablesOpen: number;
+  receivablesOverdue: number;
+  depositsHeld: number;
+  operatingExpenses: number;
+  estimatedContribution: number;
   currency: CurrencyCode;
 }
