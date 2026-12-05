@@ -112,6 +112,69 @@ export const btnPrimary =
 export const btnGhost =
   "inline-flex items-center justify-center rounded-xl border border-navy/15 bg-white px-4 py-2 text-sm font-medium text-navy hover:border-[#C79A2B]/50";
 
+/** Lightweight detail popup for dashboard row clicks. */
+export function DetailPopup({
+  open,
+  title,
+  subtitle,
+  fields,
+  href,
+  hrefLabel = "Open full record",
+  onClose,
+}: {
+  open: boolean;
+  title: string;
+  subtitle?: string;
+  fields: { label: string; value: string }[];
+  href?: string;
+  hrefLabel?: string;
+  onClose: () => void;
+}) {
+  if (!open) return null;
+  return (
+    <div
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-navy/50 p-4 sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="cro-detail-title"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-lg rounded-2xl border border-navy/10 bg-white p-5 shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#C79A2B]">Details</p>
+            <h2 id="cro-detail-title" className="mt-1 font-serif text-2xl text-navy">
+              {title}
+            </h2>
+            {subtitle ? <p className="mt-1 text-sm text-navy/55">{subtitle}</p> : null}
+          </div>
+          <button type="button" className={btnGhost} onClick={onClose} aria-label="Close">
+            Close
+          </button>
+        </div>
+        <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+          {fields.map((f) => (
+            <div key={f.label} className="rounded-xl border border-navy/10 bg-[#F8F6F0] px-3 py-2">
+              <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-navy/45">{f.label}</dt>
+              <dd className="mt-1 text-sm font-medium text-navy">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+        {href ? (
+          <div className="mt-5 flex justify-end">
+            <Link to={href} className={btnPrimary} onClick={onClose}>
+              {hrefLabel}
+            </Link>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 export function HoldBanner() {
   return (
     <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
