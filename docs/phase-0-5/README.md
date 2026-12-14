@@ -1,0 +1,55 @@
+# Phase 0.5 — Enterprise Foundation Readiness  
+## Technical design package (read-only)
+
+**Date:** 14 December 2026 (Asia/Calcutta)  
+**Baseline:** Sparks Phase 0 merge `a6f5caf` · audit tip `1512d73`  
+**Mode:** Design only · **Implementation not authorised**  
+**Out of scope:** AI write tools · agent execution · production DB migrations · Car Rental OS · W2-P3 seed load
+
+---
+
+## Purpose
+
+Make EstateCFO’s **data foundation reliable** before the Sparks agentic intelligence layer (Phases 1–4 of `docs/sparks-phased-execution-plan.md`).
+
+This package answers: *who owns which money and property facts, under which tenant boundary, and how AR connects to GL without dual books.*
+
+---
+
+## Naming clarity
+
+| Name | Meaning | Status |
+|------|---------|--------|
+| **Sparks Phase 0** | Repository audit + programme plan | **Merged** (`a6f5caf`) |
+| **Phase 0.5 (this package)** | Enterprise foundation **design** | Design PR |
+| **`supabase/phase0_5/`** | Security / RLS / invite lifecycle scripts | Production **HOLD** — remediation stays **separate** from agents and from this design’s future code unless separately approved |
+
+---
+
+## Documents in this package
+
+| # | File | Topic |
+|---|------|--------|
+| 1 | `01-org-workspace-identity.md` | Organisation / workspace / Auth remediation design |
+| 2 | `02-financial-source-of-truth.md` | Operational vs analytical SoR map |
+| 3 | `03-persistence-entity-reconciliation.md` | IndexedDB / Postgres / document bag + entity ID drift |
+| 4 | `04-ar-to-gl-integration.md` | AR subledger → Fin GL bridge design |
+| 5 | `05-implementation-backlog.md` | Gated backlog + acceptance criteria |
+
+---
+
+## Standing rules
+
+1. No coding, schema apply, or seed execution from this PR.  
+2. Do not conflate security HOLD remediation with foundation design approval.  
+3. Accounting systems remain external sources; CDM is analytical; Fin/AR/Ops remain operational owners of their posts.  
+4. Agents (future) are read-tool consumers only until a separate write-approval workflow exists.
+
+---
+
+## Recommended approval path
+
+1. Review and accept this design package.  
+2. Authorise **implementation slices** from `05-implementation-backlog.md` one gate at a time (e.g. Fin singleton fix before entity registry).  
+3. Keep `supabase/phase0_5` production apply on its own security sign-off.  
+4. Only then reopen Sparks Phase 1 (CDM/QBO) with a trustworthy tenancy and SoR baseline.
