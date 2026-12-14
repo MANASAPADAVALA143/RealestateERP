@@ -1,6 +1,7 @@
 // Phase 9 — Budget & Entity service
 
 import type { StorageAdapter } from "../integrations/service/storage.ts";
+import { createWorkspaceServiceCache } from "../lib/workspaceServiceCache.ts";
 import type {
   LegalEntity, Budget, BudgetLine, Forecast, ForecastLine,
   ICTransaction, ICElimination,
@@ -534,9 +535,17 @@ export class BudService {
 
 // ─── Singleton ────────────────────────────────────────────────────────────────
 
-let _service: BudService | null = null;
+// ─── Workspace-scoped factory (FND-01) ────────────────────────────────────────
+
+const budCache = createWorkspaceServiceCache<StorageAdapter, BudService>(
+  (adapter, workspaceId) => new BudService(adapter, workspaceId),
+);
 
 export function getBudService(adapter: StorageAdapter, workspaceId: string): BudService {
-  if (!_service) _service = new BudService(adapter, workspaceId);
-  return _service;
+  return budCache.get(adapter, workspaceId);
+}
+
+/** @internal test helper */
+export function clearBudServiceCache(): void {
+  budCache.clear();
 }

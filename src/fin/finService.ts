@@ -1,4 +1,5 @@
 import type { StorageAdapter } from "../integrations/service/storage.ts";
+import { createWorkspaceServiceCache } from "../lib/workspaceServiceCache.ts";
 import type {
   Account, AccountingPeriod, JournalEntry, JournalLine,
   VendorInvoice, APPayment, BankAccount, BankReconciliation,
@@ -675,11 +676,17 @@ export class FinService {
   }
 }
 
-// ─── Singleton ────────────────────────────────────────────────────────────────
+// ─── Workspace-scoped factory (FND-01) ────────────────────────────────────────
 
-let _service: FinService | null = null;
+const finCache = createWorkspaceServiceCache<StorageAdapter, FinService>(
+  (adapter, workspaceId) => new FinService(adapter, workspaceId),
+);
 
 export function getFinService(adapter: StorageAdapter, workspaceId: string): FinService {
-  if (!_service) _service = new FinService(adapter, workspaceId);
-  return _service;
+  return finCache.get(adapter, workspaceId);
+}
+
+/** @internal test helper */
+export function clearFinServiceCache(): void {
+  finCache.clear();
 }

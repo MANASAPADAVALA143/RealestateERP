@@ -1,4 +1,5 @@
 import type { StorageAdapter } from "../integrations/service/storage.ts";
+import { createWorkspaceServiceCache } from "../lib/workspaceServiceCache.ts";
 import type {
   MaintRequest, WorkOrder, PmSchedule, PmCompletion,
   FacilityAsset, Vendor, VendorContract,
@@ -361,9 +362,17 @@ export class OpsService {
   }
 }
 
-let _service: OpsService | null = null;
+// ─── Workspace-scoped factory (FND-01) ────────────────────────────────────────
 
-export function getOpsService(db: StorageAdapter, workspaceId = "meridian-ventures"): OpsService {
-  if (!_service) _service = new OpsService(db, workspaceId);
-  return _service;
+const opsCache = createWorkspaceServiceCache<StorageAdapter, OpsService>(
+  (db, workspaceId) => new OpsService(db, workspaceId),
+);
+
+export function getOpsService(db: StorageAdapter, workspaceId: string): OpsService {
+  return opsCache.get(db, workspaceId);
+}
+
+/** @internal test helper */
+export function clearOpsServiceCache(): void {
+  opsCache.clear();
 }
