@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { OpsService } from "./opsService.ts";
+import { getOpsService, type OpsService } from "./opsService.ts";
 import { getAdapter, DEFAULT_WORKSPACE } from "../lib/serviceAdapter.ts";
 import type {
   MaintRequest, WorkOrder, PmSchedule, FacilityAsset,
@@ -9,10 +9,9 @@ import type {
 
 const WORKSPACE = DEFAULT_WORKSPACE;
 
-let _svc: OpsService | null = null;
-export function opsService(): OpsService {
-  if (!_svc) _svc = new OpsService(getAdapter(), WORKSPACE);
-  return _svc;
+/** Workspace-scoped Ops service (FND-01 — no sticky first-workspace singleton). */
+export function opsService(workspaceId: string = WORKSPACE) {
+  return getOpsService(getAdapter(), workspaceId);
 }
 
 type LoadState<T> = { data: T; loading: boolean; error: string | null };

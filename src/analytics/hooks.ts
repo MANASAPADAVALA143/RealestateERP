@@ -1,12 +1,16 @@
 import { useState, useEffect } from "react";
 import { getFinService } from "../fin/finService.ts";
-import { OpsService } from "../ops/opsService.ts";
+import { getOpsService } from "../ops/opsService.ts";
 import { getAdapter, DEFAULT_WORKSPACE } from "../lib/serviceAdapter.ts";
 
 const WS = DEFAULT_WORKSPACE;
 
-export function finSvc() { return getFinService(getAdapter(), WS); }
-export function opsSvc() { return new OpsService(getAdapter(), WS); }
+export function finSvc(workspaceId: string = WS) {
+  return getFinService(getAdapter(), workspaceId);
+}
+export function opsSvc(workspaceId: string = WS) {
+  return getOpsService(getAdapter(), workspaceId);
+}
 
 // ── AR Aging ──────────────────────────────────────────────────────────────────
 export interface AgingBucket { bucket: string; count: number; amount: number }
