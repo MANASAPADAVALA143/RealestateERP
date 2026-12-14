@@ -49,7 +49,8 @@ Do **not** apply production migrations in this phase.
 
 - **Candidate SoR:** Bud `LegalEntity` **or** promoted `entity_master` CDM + Bud — pick one in implementation ADR.  
 - **Recommendation:** Bud registry as **application registry**; CDM `entity_master` imports must **map into** Bud ids (or explicit alias table), not invent parallel ids.  
-- AR `entityId` must resolve via **alias map**: `MHLP → GNV-RE` (example) with human approval; no silent rename of historical AR rows without migration plan.
+- AR `entityId` must resolve via a **workspace-scoped alias map** with human approval; no silent rename of historical AR rows without migration plan.  
+- **Do not** treat `MHLP` (Meridian Holdings LP) and `GNV-RE` (Gnanova Real Estate Pvt Ltd) as the same entity without verified legal evidence — see `fnd-03-entity-alias-implementation-spec.md`.
 
 ### E-ID-2 — Alias table (logical)
 
