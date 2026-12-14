@@ -15,6 +15,7 @@ export type AlertStoreName = "alerts";
 
 export type BudStoreName =
   | "entities"
+  | "entity_aliases"
   | "bud_budgets"
   | "bud_budget_lines"
   | "bud_forecasts"
@@ -45,6 +46,7 @@ export const ALERT_STORES: AlertStoreName[] = ["alerts"];
 
 export const BUD_STORES: BudStoreName[] = [
   "entities",
+  "entity_aliases",
   "bud_budgets",
   "bud_budget_lines",
   "bud_forecasts",
@@ -113,7 +115,8 @@ export class IndexedDbAdapter implements StorageAdapter {
 
   constructor(name = "estatecfo-integrations") {
     this.db = new Promise((resolve, reject) => {
-      const request = indexedDB.open(name, 8);
+      // v9: FND-03a — entity_aliases store for workspace-scoped legal-entity aliases
+      const request = indexedDB.open(name, 9);
       request.onupgradeneeded = () => {
         const db = request.result;
         for (const store of STORES) {

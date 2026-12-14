@@ -36,7 +36,8 @@ This package answers: *who owns which money and property facts, under which tena
 | 4 | `04-ar-to-gl-integration.md` | AR subledger → Fin GL bridge design |
 | 5 | `05-implementation-backlog.md` | Gated backlog + acceptance criteria |
 | 6 | `fnd-01-implementation-report.md` | FND-01 delivered (`5fe3225`) |
-| 7 | `fnd-03-entity-alias-implementation-spec.md` | FND-03 design spec — **awaiting acceptance** before code |
+| 7 | `fnd-03-entity-alias-implementation-spec.md` | FND-03 design spec (merged `dc95f71`) |
+| 8 | `fnd-03a-implementation-report.md` | FND-03a service slice — types/store/tests |
 
 ---
 
