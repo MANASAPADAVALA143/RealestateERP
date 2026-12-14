@@ -135,6 +135,7 @@ import { OccupancyPage } from "@/analytics/ui/OccupancyPage";
 import { MaintCostPage } from "@/analytics/ui/MaintCostPage";
 import { AlertsCentrePage } from "@/alerts/ui/AlertsCentrePage";
 import { EntityRegistryPage } from "@/bud/ui/EntityRegistryPage";
+import { EntityAliasAdminPage } from "@/bud/ui/EntityAliasAdminPage";
 import { BudgetsListPage, NewBudgetPage, BudgetDetailPage } from "@/bud/ui/BudgetingPages";
 import { ForecastPage } from "@/bud/ui/ForecastPage";
 import { ConsolPLPage, ConsolBSPage, ConsolTBPage } from "@/bud/ui/ConsolidationPages";
@@ -306,6 +307,7 @@ export default function App() {
           <Route path="analytics/maint-cost" element={<MaintCostPage />} />
           <Route path="alerts" element={<AlertsCentrePage />} />
           <Route path="entities" element={<EntityRegistryPage />} />
+          <Route path="entities/aliases" element={<EntityAliasAdminPage />} />
           <Route path="budgeting" element={<BudgetsListPage />} />
           <Route path="budgeting/new" element={<NewBudgetPage />} />
           <Route path="budgeting/variance"  element={<VariancePage />} />

@@ -38,6 +38,7 @@ This package answers: *who owns which money and property facts, under which tena
 | 6 | `fnd-01-implementation-report.md` | FND-01 delivered (`5fe3225`) |
 | 7 | `fnd-03-entity-alias-implementation-spec.md` | FND-03 design spec (merged `dc95f71`) |
 | 8 | `fnd-03a-implementation-report.md` | FND-03a service slice — types/store/tests |
+| 9 | `fnd-03b-implementation-report.md` | FND-03b admin UI — aliases / unmapped / audit |
 
 ---
 

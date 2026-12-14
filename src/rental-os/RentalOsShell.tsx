@@ -213,6 +213,7 @@ const navGroups: NavGroup[] = [
     baseHref: "/rental-os/budgeting",
     items: [
       { to: "/rental-os/entities",             label: "Entity Registry",    icon: Landmark,  tag: "new" as const },
+      { to: "/rental-os/entities/aliases",     label: "Entity Aliases",     icon: Landmark,  tag: "new" as const },
       { to: "/rental-os/budgeting",            label: "Budgets",            icon: PieChart,  tag: "new" as const },
       { to: "/rental-os/budgeting/variance",    label: "Actual vs Budget",   icon: TrendingUp, tag: "new" as const },
       { to: "/rental-os/budgeting/forecasts",    label: "Forecasting",        icon: Zap,        tag: "new" as const },
@@ -289,6 +290,7 @@ function resolveTitle(pathname: string): { title: string; section: string } {
     "/rental-os/analytics/maint-cost": { title: "Maintenance Cost Analysis", section: "Analytics" },
     "/rental-os/alerts": { title: "Alerts Centre", section: "Analytics" },
     "/rental-os/entities": { title: "Entity Registry", section: "Budgeting" },
+    "/rental-os/entities/aliases": { title: "Entity Aliases", section: "Budgeting" },
     "/rental-os/budgeting": { title: "Budgets", section: "Budgeting" },
     "/rental-os/budgeting/new": { title: "New Budget", section: "Budgeting" },
     "/rental-os/budgeting/variance":   { title: "Actual vs Budget", section: "Budgeting" },

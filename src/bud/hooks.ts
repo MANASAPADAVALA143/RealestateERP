@@ -1,13 +1,23 @@
 import { useState, useEffect, useCallback } from "react";
 import { getBudService } from "./budService.ts";
+import { getEntityAliasService } from "./entityAliasService.ts";
 import { computeVariance, type VarianceSummary } from "./varianceEngine.ts";
 import { getAdapter, DEFAULT_WORKSPACE } from "../lib/serviceAdapter.ts";
 import type { LegalEntity, Budget, BudgetLine, Forecast, ForecastLine, ICTransaction, ICElimination } from "./types.ts";
+import type { EntityAlias, EntityAliasStatus, EntityAliasSourceSystem } from "./entityAliasTypes.ts";
 
 const WS = DEFAULT_WORKSPACE;
 
 export function budService() {
   return getBudService(getAdapter(), WS);
+}
+
+export function entityAliasService() {
+  return getEntityAliasService(getAdapter(), WS);
+}
+
+export function useWorkspaceIdForBud(): string {
+  return WS;
 }
 
 type AsyncState<T> = { data: T; loading: boolean; error: string | null };
@@ -85,5 +95,15 @@ export function useVariance(entityId: string | undefined, fiscalYear: number, pr
       return computeVariance(getAdapter(), WS, entityId, fiscalYear, new Set(propertyIds));
     },
     [entityId, fiscalYear, propertyIds.join(",")],
+  );
+}
+
+export function useEntityAliases(filter?: {
+  status?: EntityAliasStatus;
+  sourceSystem?: EntityAliasSourceSystem;
+}) {
+  return useBudCollection<EntityAlias[]>(
+    () => entityAliasService().listAliases(filter),
+    [filter?.status, filter?.sourceSystem],
   );
 }
