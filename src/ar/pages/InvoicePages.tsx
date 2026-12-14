@@ -3,8 +3,9 @@ import { Link, useParams } from "react-router-dom";
 import { balances } from "@/ar/engine/analytics";
 import { daysBetween } from "@/ar/engine/dates";
 import { chargeLabels, type ArInvoice, type ChargeType } from "@/ar/engine/types";
+import { useEntityDisplays } from "@/ar/ui/entityLabels";
 import { arService, today, useAction, useArBook } from "@/ar/ui/hooks";
-import { ArPage, EmptyLedger, Feedback, Field, SmallButton, Table, Tag, money, nameMaps } from "@/ar/ui/kit";
+import { ArPage, EmptyLedger, EntityLabel, Feedback, Field, SmallButton, Table, Tag, money, nameMaps } from "@/ar/ui/kit";
 import { Button, Empty, Section, inputClass } from "@/integrations/ui/components";
 
 export function invoiceState(invoice: ArInvoice, outstanding: number | undefined, asOf: string): string {
@@ -15,8 +16,10 @@ export function invoiceState(invoice: ArInvoice, outstanding: number | undefined
 }
 
 export function InvoiceRegisterPage() {
-  const { book } = useArBook();
+  const { book, workspaceId } = useArBook();
   const [filter, setFilter] = useState({ status: "", entity: "", property: "", search: "" });
+  const entityIds = book ? [...new Set(book.invoices.map((invoice) => invoice.entityId))] : [];
+  const { labels } = useEntityDisplays(workspaceId, entityIds);
   if (!book) return null;
   const asOf = today();
   const open = balances(book);
@@ -58,7 +61,7 @@ export function InvoiceRegisterPage() {
                   <td>{tenantName(invoice.tenantId)}</td>
                   <td>{propertyName(invoice.propertyId)}</td>
                   <td>{invoice.unit || "—"}</td>
-                  <td>{invoice.entityId}</td>
+                  <td><EntityLabel entityId={invoice.entityId} display={labels.get(invoice.entityId)} /></td>
                   <td>{invoice.leaseId ? leases.get(invoice.leaseId)?.code : "—"}</td>
                   <td>{invoice.invoiceDate}</td>
                   <td>{invoice.dueDate}</td>
@@ -84,6 +87,8 @@ export function InvoiceDetailPage() {
   const [credit, setCredit] = useState({ type: "credit" as "credit" | "write_off", amount: "", reason: "", chargeType: "" as ChargeType | "", date: today() });
   const [dispute, setDispute] = useState({ amount: "", reason: "" });
   const [reason, setReason] = useState("");
+  const invoiceForLabels = book?.invoices.find((item) => item.id === decodeURIComponent(invoiceId));
+  const { labels } = useEntityDisplays(workspaceId, invoiceForLabels ? [invoiceForLabels.entityId] : []);
   if (!book || !workspaceId) return null;
   const invoice = book.invoices.find((item) => item.id === decodeURIComponent(invoiceId));
   if (!invoice) return <ArPage title="Invoice"><Empty>Invoice not found.</Empty></ArPage>;
@@ -98,8 +103,11 @@ export function InvoiceDetailPage() {
   const openDispute = disputes.some((item) => item.status === "Open" || item.status === "Under review");
 
   return (
-    <ArPage title={`Invoice ${invoice.number}`} subtitle={`${tenantName(invoice.tenantId)} · ${propertyName(invoice.propertyId)} unit ${invoice.unit || "—"} · ${invoice.entityId} · lease ${invoice.leaseId ? leases.get(invoice.leaseId)?.code : "—"} · source ${invoice.source.system}`} crumbs={[{ label: "Invoice Register", to: "/estate/ar/invoices" }, { label: invoice.number }]}>
+    <ArPage title={`Invoice ${invoice.number}`} subtitle={`${tenantName(invoice.tenantId)} · ${propertyName(invoice.propertyId)} unit ${invoice.unit || "—"} · lease ${invoice.leaseId ? leases.get(invoice.leaseId)?.code : "—"} · source ${invoice.source.system}`} crumbs={[{ label: "Invoice Register", to: "/estate/ar/invoices" }, { label: invoice.number }]}>
       <Feedback error={action.error} message={action.message} />
+      <p className="text-sm text-navy/70">
+        Legal entity: <EntityLabel entityId={invoice.entityId} display={labels.get(invoice.entityId)} />
+      </p>
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
         {[["Status", <Tag key="s">{state}</Tag>], ["Invoice date", invoice.invoiceDate], ["Due date", invoice.dueDate], ["Billing period", `${invoice.periodStart} → ${invoice.periodEnd}`], ["Amount", money(invoice.total, invoice.currency)], ["Outstanding", balance ? money(balance.outstanding, invoice.currency) : "—"]].map(([label, value]) => (
           <article key={String(label)} className="rounded-2xl border border-navy/10 bg-white p-3 shadow-card"><p className="text-[11px] uppercase tracking-[0.12em] text-navy/45">{label}</p><p className="mt-1 font-semibold text-navy">{value}</p></article>

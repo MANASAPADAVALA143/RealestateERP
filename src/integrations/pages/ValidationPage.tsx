@@ -25,7 +25,7 @@ export function ValidationPage() {
     const map = new Map<string, { kind: "property" | "entity"; sourceId: string; count: number; rule: string }>();
     for (const record of records) {
       for (const issue of record.issues) {
-        if (!["property_unmatched", "entity_unmatched", "property_possible_duplicate", "entity_possible_duplicate"].includes(issue.rule) || !issue.value) continue;
+        if (!["property_unmatched", "entity_unmatched", "entity_ambiguous", "property_possible_duplicate", "entity_possible_duplicate"].includes(issue.rule) || !issue.value) continue;
         const kind = issue.rule.startsWith("property") ? "property" : "entity";
         const key = `${kind}|${issue.value}`;
         const entry = map.get(key) ?? { kind, sourceId: issue.value, count: 0, rule: issue.rule };

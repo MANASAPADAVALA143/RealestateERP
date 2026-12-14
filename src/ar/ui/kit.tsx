@@ -3,6 +3,7 @@ import { Link, NavLink } from "react-router-dom";
 import { Crumb } from "@/components/drill";
 import { Empty, ErrorNote, Notice } from "@/integrations/ui/components";
 import type { ArBook } from "@/ar/engine/types";
+import type { EntityDisplay } from "@/ar/ui/entityLabels";
 
 export const arNav: { to: string; label: string }[] = [
   { to: "/estate/ar", label: "AR Dashboard" },
@@ -102,11 +103,50 @@ const tones: Record<string, string> = {
   high: "bg-red-50 text-red-800 ring-red-700/20",
   medium: "bg-amber-50 text-amber-900 ring-amber-700/20",
   low: "bg-sky-50 text-sky-800 ring-sky-700/20",
+  Unmapped: "bg-amber-50 text-amber-900 ring-amber-700/20",
+  Ambiguous: "bg-red-50 text-red-800 ring-red-700/20",
 };
 
 export function Tag({ children, tone }: { children: ReactNode; tone?: string }) {
   const cls = tones[tone ?? String(children)] ?? "bg-navy/5 text-navy/70 ring-navy/10";
   return <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${cls}`}>{children}</span>;
+}
+
+/**
+ * FND-03c2 — Show stored entityId plus Bud canonical label / Unmapped indicator.
+ * Presentation only; does not change ledger keys.
+ */
+export function EntityLabel({
+  entityId,
+  display,
+}: {
+  entityId: string;
+  display?: EntityDisplay;
+}) {
+  if (!entityId) return <span>—</span>;
+  const status = display?.status ?? "unmapped";
+  const showCanonical =
+    status === "mapped" &&
+    display?.canonicalEntityId &&
+    display.canonicalEntityId.toUpperCase() !== entityId.trim().toUpperCase();
+
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <span className="font-medium text-navy">{entityId}</span>
+      {showCanonical ? (
+        <span className="text-xs text-navy/55" title={display?.canonicalName}>
+          → {display?.canonicalCode ?? display?.canonicalEntityId}
+        </span>
+      ) : null}
+      {status === "mapped" && display?.canonicalName && !showCanonical ? (
+        <span className="text-xs text-navy/45" title={display.canonicalName}>
+          {display.canonicalName}
+        </span>
+      ) : null}
+      {status === "unmapped" ? <Tag tone="Unmapped">Unmapped</Tag> : null}
+      {status === "ambiguous" ? <Tag tone="Ambiguous">Ambiguous</Tag> : null}
+    </span>
+  );
 }
 
 export function EmptyLedger({ book }: { book: ArBook }) {

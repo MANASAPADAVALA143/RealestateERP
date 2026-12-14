@@ -138,7 +138,8 @@ export interface MatchResult {
   kind: "property" | "entity";
   sourceId: string;
   sourceName?: string;
-  status: "matched" | "alias" | "possible" | "new" | "unmatched";
+  /** `ambiguous` = FND-03c2 Bud approved-alias collision (transactional entity gate). */
+  status: "matched" | "alias" | "possible" | "new" | "unmatched" | "ambiguous";
   masterId?: string;
   masterName?: string;
   note: string;

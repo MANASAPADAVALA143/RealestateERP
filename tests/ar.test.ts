@@ -14,12 +14,24 @@ import { trialBalance } from "../src/ar/engine/ledger.ts";
 import type { ArBook } from "../src/ar/engine/types.ts";
 import { ArService } from "../src/ar/service/arService.ts";
 import { loadSample } from "../src/ar/service/sample.ts";
+import { clearEntityAliasServiceCache } from "../src/bud/entityAliasService.ts";
 import * as fx from "./fixtures.ts";
+import { seedMeridianBudEntities } from "./helpers/meridianBudSeed.ts";
 
 const W = DEFAULT_TENANT;
 
 function setup() {
+  clearEntityAliasServiceCache();
   const integration = new IntegrationService(new MemoryAdapter());
+  return { integration, ar: new ArService(integration) };
+}
+
+/** Needed when AR tests publish CDM imports that carry Meridian entity codes (FND-03c2). */
+async function setupWithMeridianBud() {
+  clearEntityAliasServiceCache();
+  const adapter = new MemoryAdapter();
+  await seedMeridianBudEntities(adapter, W);
+  const integration = new IntegrationService(adapter);
   return { integration, ar: new ArService(integration) };
 }
 
@@ -274,7 +286,7 @@ async function importAndPublish(integration: IntegrationService, category: Categ
 }
 
 test("Yardi and Excel imports flow into AR with lineage, duplicate prevention, and no cross-source assumptions", async () => {
-  const { integration, ar } = setup();
+  const { integration, ar } = await setupWithMeridianBud();
   await integration.connections(W);
   const yardi = IntegrationService.defaultConnectionId(W, "yardi_voyager_8");
   const excel = IntegrationService.defaultConnectionId(W, "excel");

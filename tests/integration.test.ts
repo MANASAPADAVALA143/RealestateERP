@@ -13,8 +13,18 @@ import type { CategoryId, DateOrder, SyncMode } from "../src/integrations/engine
 import { adapterAliases, applyAdapter, connectionState, connectors } from "../src/integrations/engine/connectors.ts";
 import { freshness } from "../src/integrations/engine/sync.ts";
 import * as fx from "./fixtures.ts";
+import { seedMeridianBudEntities } from "./helpers/meridianBudSeed.ts";
+import { clearEntityAliasServiceCache } from "../src/bud/entityAliasService.ts";
 
 const T = DEFAULT_TENANT;
+
+/** FND-03c2: transactional entity codes require Bud canonical/approved resolve. */
+async function serviceWithMeridianBud(): Promise<IntegrationService> {
+  clearEntityAliasServiceCache();
+  const adapter = new MemoryAdapter();
+  await seedMeridianBudEntities(adapter, T);
+  return new IntegrationService(adapter);
+}
 
 function prepare(category: CategoryId, fileName: string, bytes: ArrayBuffer, connectorId: string = "excel") {
   const workbook = parseWorkbook(fileName, bytes);
@@ -70,7 +80,7 @@ test("parsers handle Yardi-style values without altering them", () => {
 });
 
 test("acceptance workflow 1–15", async () => {
-  const service = new IntegrationService(new MemoryAdapter());
+  const service = await serviceWithMeridianBud();
 
   // 1. Upload a Yardi-style property master Excel file (title rows, two sheets).
   const pm = prepare("property_master", "property_master_100.xlsx", fx.propertyMaster100());
@@ -274,7 +284,7 @@ async function seedMasters(service: IntegrationService) {
 }
 
 test("ERP adapters transform exports into the common data model", async () => {
-  const service = new IntegrationService(new MemoryAdapter());
+  const service = await serviceWithMeridianBud();
   await seedMasters(service);
   const sap = await service.saveConnection({ tenantId: T, connectorId: "sap_s4hana", name: "SAP S/4HANA — Group", environment: "Production", mode: "file", schedule: "monthly", freshnessDays: 31, verification: {}, active: true });
   const sapCsv = csvBytes(
@@ -309,7 +319,7 @@ test("ERP adapters transform exports into the common data model", async () => {
 });
 
 test("multi-source governance: conflicts, overwrite policy, period locks, sync modes", async () => {
-  const service = new IntegrationService(new MemoryAdapter());
+  const service = await serviceWithMeridianBud();
   await seedMasters(service);
   const apInvoice = "Invoice Number,Vendor Code,Vendor,Entity,Property,Invoice Date,Due Date,Amount,Balance\r\nINV-7001,V-HVAC,North Texas HVAC,MHLP,MER-1790,09/05/2026,10/05/2026,1250,1250";
   const { job: yardiAp } = await load(service, "accounts_payable", "ap_yardi.csv", csvBytes(apInvoice), "yardi");

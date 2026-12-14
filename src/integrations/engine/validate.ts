@@ -1,3 +1,4 @@
+import type { BudEntityGate } from "../../bud/budEntityGate.ts";
 import { matchRecord, normalizeId, type MatchContext } from "./matching.ts";
 import { cellText, isEmpty, parseDate, parseNumber, parsePeriod } from "./parse.ts";
 import type {
@@ -24,6 +25,11 @@ export interface ValidationContext {
   dateOrders: Record<number, DateOrder>;
   connectionId?: string;
   lockedPeriods?: string[];
+  /**
+   * FND-03c2 — When set, transactional entity_id rows must resolve via Bud
+   * (canonical id/code or approved alias). CDM import-link aliases alone are not enough.
+   */
+  budEntityGate?: BudEntityGate;
 }
 
 export interface ExistingKey {
@@ -164,9 +170,69 @@ export function validateRows(
     }
     if (typeof values.entity_id === "string" && values.entity_id && !isEntityMaster) {
       const key = `entity|${normalizeId(values.entity_id)}`;
-      const result = matches.get(key) ?? matchRecord("entity", values.entity_id, undefined, entityContext, false);
-      matches.set(key, result);
-      if (result.status === "unmatched" || result.status === "possible") issues.push({ row, field: "entity_id", value: values.entity_id, rule: "entity_unmatched", severity: "error", message: result.note });
+      let result = matches.get(key);
+      if (!result) {
+        if (context.budEntityGate) {
+          // C2-1/2/3: Bud approved/canonical gate takes precedence over CDM import-link aliases.
+          try {
+            const bud = context.budEntityGate.resolve(values.entity_id);
+            if (bud.kind === "unmapped") {
+              result = {
+                kind: "entity",
+                sourceId: values.entity_id,
+                status: "unmatched",
+                note: `Entity ${values.entity_id} is not a Bud canonical id/code and has no approved alias in this workspace. Propose and approve an alias (or add the legal entity in Bud) before importing.`,
+              };
+            } else if (bud.kind === "ambiguous") {
+              result = {
+                kind: "entity",
+                sourceId: values.entity_id,
+                status: "ambiguous",
+                note: `Entity ${values.entity_id} matches multiple approved Bud aliases. Resolve the ambiguity in Entity Aliases before importing.`,
+              };
+            } else {
+              const canonical = context.budEntityGate.entityById(bud.canonicalEntityId);
+              result = {
+                kind: "entity",
+                sourceId: values.entity_id,
+                status: normalizeId(values.entity_id) === normalizeId(bud.canonicalEntityId) ? "matched" : "alias",
+                masterId: bud.canonicalEntityId,
+                masterName: canonical?.name,
+                note: `Resolved via Bud to ${bud.canonicalEntityId}${canonical?.name ? ` (${canonical.name})` : ""}.`,
+              };
+            }
+          } catch (error) {
+            result = {
+              kind: "entity",
+              sourceId: values.entity_id,
+              status: "unmatched",
+              note: error instanceof Error ? error.message : "Entity resolve failed.",
+            };
+          }
+        } else {
+          result = matchRecord("entity", values.entity_id, undefined, entityContext, false);
+        }
+        matches.set(key, result);
+      }
+      if (result.status === "ambiguous") {
+        issues.push({
+          row,
+          field: "entity_id",
+          value: values.entity_id,
+          rule: "entity_ambiguous",
+          severity: "error",
+          message: result.note,
+        });
+      } else if (result.status === "unmatched" || result.status === "possible") {
+        issues.push({
+          row,
+          field: "entity_id",
+          value: values.entity_id,
+          rule: "entity_unmatched",
+          severity: "error",
+          message: result.note,
+        });
+      }
     }
     if (isEntityMaster && typeof values.entity_id === "string" && values.entity_id) {
       const name = typeof values.entity_name === "string" ? values.entity_name : undefined;

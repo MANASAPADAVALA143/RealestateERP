@@ -3,8 +3,9 @@ import { Link } from "react-router-dom";
 import { balances } from "@/ar/engine/analytics";
 import { contractualMonthly } from "@/ar/engine/billing";
 import { chargeLabels, type ArLease, type ChargeSchedule, type ChargeType, type Frequency } from "@/ar/engine/types";
+import { useEntityDisplays } from "@/ar/ui/entityLabels";
 import { arService, today, useAction, useArBook } from "@/ar/ui/hooks";
-import { ArPage, EmptyLedger, Feedback, Field, SmallButton, Table, Tag, money, nameMaps } from "@/ar/ui/kit";
+import { ArPage, EmptyLedger, EntityLabel, Feedback, Field, SmallButton, Table, Tag, money, nameMaps } from "@/ar/ui/kit";
 import { Button, Notice, Section, inputClass } from "@/integrations/ui/components";
 
 type LeaseDraft = Omit<ArLease, "id" | "createdAt" | "updatedAt" | "source"> & { id?: string };
@@ -15,6 +16,8 @@ export function LeaseReceivablesPage() {
   const { book, workspaceId } = useArBook();
   const [draft, setDraft] = useState<LeaseDraft | null>(null);
   const action = useAction();
+  const entityIds = book ? [...new Set(book.leases.map((lease) => lease.entityId))] : [];
+  const { labels } = useEntityDisplays(workspaceId, entityIds);
   if (!book || !workspaceId) return null;
   const { tenantName } = nameMaps(book);
   const byLease = new Map<string, { billed: number; collected: number; outstanding: number; invoices: number }>();
@@ -110,7 +113,7 @@ export function LeaseReceivablesPage() {
                   <tr key={lease.id}>
                     <td className="font-semibold">{lease.code}<span className="block text-xs font-normal text-navy/50">{lease.source.system}{lease.ifrs16LeaseId ? ` · IFRS 16 ${lease.ifrs16LeaseId}` : ""}</span></td>
                     <td><Link className="underline-offset-2 hover:underline" to={`/estate/ar/tenants/${encodeURIComponent(lease.tenantId)}`}>{tenantName(lease.tenantId)}</Link></td>
-                    <td>{lease.entityId} · {lease.propertyName || lease.propertyId} · {lease.unit || "—"}</td>
+                    <td><EntityLabel entityId={lease.entityId} display={labels.get(lease.entityId)} /> · {lease.propertyName || lease.propertyId} · {lease.unit || "—"}</td>
                     <td className="whitespace-nowrap">{lease.start} → {lease.end}</td>
                     <td className="text-xs">{lease.charges.map((charge) => <span key={charge.id} className="block">{charge.description || chargeLabels[charge.type]} {money(charge.amount, lease.currency)} {charge.frequency}{charge.escalationPct ? ` +${charge.escalationPct}%` : ""}</span>)}</td>
                     <td className="text-right tabular-nums">{money(monthly, lease.currency)}</td>
