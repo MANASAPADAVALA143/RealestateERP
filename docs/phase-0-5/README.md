@@ -35,6 +35,8 @@ This package answers: *who owns which money and property facts, under which tena
 | 3 | `03-persistence-entity-reconciliation.md` | IndexedDB / Postgres / document bag + entity ID drift |
 | 4 | `04-ar-to-gl-integration.md` | AR subledger → Fin GL bridge design |
 | 5 | `05-implementation-backlog.md` | Gated backlog + acceptance criteria |
+| 6 | `fnd-01-implementation-report.md` | FND-01 delivered (`5fe3225`) |
+| 7 | `fnd-03-entity-alias-implementation-spec.md` | FND-03 design spec — **awaiting acceptance** before code |
 
 ---
 
