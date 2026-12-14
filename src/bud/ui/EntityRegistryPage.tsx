@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Building2, Plus, Edit2, CheckCircle, XCircle } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Building2, Plus, Edit2, CheckCircle, XCircle, Link2 } from "lucide-react";
 import { useEntities, budService } from "../hooks.ts";
 import type { LegalEntity, EntityType } from "../types.ts";
 
@@ -188,11 +189,19 @@ export function EntityRegistryPage() {
             {entities?.length ?? 0} legal entit{(entities?.length ?? 0) !== 1 ? "ies" : "y"} in this portfolio
           </p>
         </div>
-        <button
-          onClick={() => { setEditing(undefined); setMode("new"); }}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#C79A2B] px-4 py-2 text-sm font-semibold text-white hover:bg-[#b8891e]">
-          <Plus className="h-4 w-4" /> Add Entity
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            to="/rental-os/entities/aliases"
+            className="inline-flex items-center gap-2 rounded-xl border border-navy/15 px-4 py-2 text-sm font-semibold text-navy/70 hover:border-navy/30"
+          >
+            <Link2 className="h-4 w-4" /> Entity aliases
+          </Link>
+          <button
+            onClick={() => { setEditing(undefined); setMode("new"); }}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#C79A2B] px-4 py-2 text-sm font-semibold text-white hover:bg-[#b8891e]">
+            <Plus className="h-4 w-4" /> Add Entity
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
