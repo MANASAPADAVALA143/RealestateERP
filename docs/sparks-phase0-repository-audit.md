@@ -47,6 +47,7 @@ RealestateERP (`gnanova-group-cfo`) is already a **large multi-surface React SPA
 | DB | `db/migrations/*`, `db/seeds/*`, `db/integration_schema.sql`, `supabase/phase0_5/*` |
 | Tests | `tests/*.test.ts` |
 | Prior Wave docs | `w2-p0`…`w2-p3-*.md`, `wave2-readiness-assessment.md` |
+| Supplemental inventory | [Phase 0 finance/AI inventory](bc-21b99146-ceff-5963-853c-6a3d31b7abb8) (read-only) |
 
 ---
 
@@ -97,8 +98,8 @@ RealestateERP (`gnanova-group-cfo`) is already a **large multi-surface React SPA
 | Group `/loans`, `/assets`, `/insurance` | Demo UI over `src/lib/demoData.ts` |
 | `/gnanova/realestate/loans|assets|insurance` | Parallel portfolio UI |
 | `/companies/:id/loans|assets|insurance` | Company-scoped demo pages |
-| Ops Asset Register | Operational facilities assets under Rental OS |
-| Integrations loan / asset categories | Importable into CDM when mapped |
+| Ops Asset Register | Operational facilities assets (`ops_assets`) under Rental OS — **not** a fixed-asset depreciation register |
+| Integrations loan / asset categories | Importable into CDM when mapped; **no dedicated loan/insurance transaction service** |
 
 **Reuse:** Promote CDM + Fin/Ops as SoR candidates; demote `demoData` pages to “sample” or rewire to CDM.
 
@@ -113,6 +114,18 @@ RealestateERP (`gnanova-group-cfo`) is already a **large multi-surface React SPA
 - `workspaceId` **hardcoded** `meridian-ventures` in AuthContext.
 - Postgres: `estatecfo.workspaces`, `user_workspaces`, RLS helpers in migrations / phase0_5.
 - **Organisation** parent: explicitly **not** in Wave 2 (W2-P0 D3).
+- Phase 0.5 RLS rehearsal scripts exist; production Phase 0.5 remains on **HOLD** per `supabase/phase0_5/ACCEPTANCE_REPORT.md` **[Verified]**.
+
+### 3.10 Persistence split (important for agents) **[Verified]**
+
+| Path | Used by | Notes |
+|------|---------|-------|
+| IndexedDB via `StorageAdapter` | Fin, Bud, Ops, ROS, alerts, most local work | No RLS |
+| Typed Postgres `ar.*` (when cloud adapter) | AR via `supabaseAdapter.ts` | Dual path vs IDB |
+| Document bag `estatecfo_records` | Generic Supabase adapter path | Fin/Bud cloud not typed schema |
+| Target `ros.*` schema | ADR cloud SoR | App RosService still IndexedDB factory |
+
+**Fin sticky singleton:** `getFinService` can bind the first workspace for the session — multi-workspace switching risk before agent write tools.
 
 ---
 
@@ -192,6 +205,11 @@ RealestateERP (`gnanova-group-cfo`) is already a **large multi-surface React SPA
 | Client-only “agents” | High trust risk | CRO note: simulated |
 | Secrets in frontend | Must remain forbidden | QBO tokens server-only |
 | Cross-surface ID assumptions | High | realestate `meridian` ≠ ROS PROP / workspace |
+| Fin sticky workspace singleton | High | Agent/tools may read wrong workspace after switch |
+| Dual AR cloud vs IDB adapters | High | Incomplete typed cloud for Fin/Bud/ROS |
+| AR → GL posting | High | Deferred (Wave 4 / ADR); agents must not auto-post |
+| Entity code drift (GNV-* vs MHLP-*) | High | Consolidation / agent answers can mix portfolios |
+| Phase 0.5 production HOLD | Critical before write agents | Invite/provision incomplete |
 
 ---
 
