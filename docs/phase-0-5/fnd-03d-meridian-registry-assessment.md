@@ -3,7 +3,9 @@
 
 **Baseline inspected:** live GitHub `main` @ `7170871` (FND-03c3 merged)  
 **Mode:** Business + technical decision assessment only  
-**Authorised:** Read-only · **No seed data · no code · no migrations · no historical rewrites · no FND-05**
+**Authorised (assessment):** Read-only · **No seed data · no code · no migrations · no historical rewrites · no FND-05**
+
+> **Update:** Option A was selected and FND-03d **implementation** authorised separately. See `fnd-03d-implementation-report.md`.
 
 Legend: **[Verified]** · **[Risk]** · **[Option]** · **[Recommendation]**
 
@@ -179,7 +181,7 @@ Parent links: Bud today has `consolidationGroup` / `isHoldingCompany`, not a har
 |--------|---------|-------------------------|--------------------------|------------------|
 | MHLP ≠ GNV-RE | Locked | Confirm still | — | — |
 | Dual portfolios retained | Spec intent | Confirm | — | — |
-| Option A seed Meridian into Bud | **Recommended** | **Yes** | Yes | **No** until you say |
+| Option A seed Meridian into Bud | **Selected** | Yes (done) | Yes (done) | See implementation report |
 | Option B CDM-only | Viable but poor UX post-c2 | Yes | Yes | **No** |
 | Option C workspace split | Defer to FND-02 | Yes | Yes | **No** |
 | Option D retire Meridian | Not recommended | Would reverse prior lock | Yes | **No** |

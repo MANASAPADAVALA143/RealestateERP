@@ -43,12 +43,21 @@ async function seedGnv(db: MemoryAdapter, ws = WS) {
   return bud;
 }
 
-test("C3-1 decision lock: no product Meridian seed — MHLP still unmapped on default Bud", async () => {
+test("C3-1: GNV-only upsert leaves MHLP unmapped; product seed maps MHLP as itself (FND-03d)", async () => {
   const db = new MemoryAdapter();
   await seedGnv(db);
-  const gate = await buildBudEntityGate(db, WS);
-  assert.equal(gate.resolve("MHLP").kind, "unmapped");
-  assert.equal(gate.resolve("GNV-RE").kind, "approved");
+  const gateGnvOnly = await buildBudEntityGate(db, WS);
+  assert.equal(gateGnvOnly.resolve("MHLP").kind, "unmapped");
+  assert.equal(gateGnvOnly.resolve("GNV-RE").kind, "approved");
+
+  await new BudService(db, WS).seedDefaultEntities();
+  const gateSeeded = await buildBudEntityGate(db, WS);
+  const mhlp = gateSeeded.resolve("MHLP");
+  assert.equal(mhlp.kind, "approved");
+  if (mhlp.kind === "approved") {
+    assert.equal(mhlp.canonicalEntityId, "MHLP");
+    assert.notEqual(mhlp.canonicalEntityId, "GNV-RE");
+  }
 });
 
 test("C3-2: requireMappedEntity off allows post with unmapped MHLP", async () => {

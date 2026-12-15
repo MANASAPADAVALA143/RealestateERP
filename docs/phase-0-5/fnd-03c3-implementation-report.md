@@ -11,7 +11,7 @@
 
 | ID | Status | Notes |
 |----|--------|-------|
-| C3-1 | Decision documented | **Defer FND-03d** product Meridian Bud seed. Keep CDM Meridian catalog separate; operators may add Meridian legal entities + aliases manually. MHLP stays unmapped by default. |
+| C3-1 | Decision documented | Originally deferred FND-03d Meridian Bud seed (MHLP unmapped without Meridian Bud row). **Superseded:** Option A authorised — see `fnd-03d-implementation-report.md`. |
 | C3-2 | Done | AR setting `requireMappedEntity` (default **off**). When on, blocks manual invoice create and invoice post for unmapped/ambiguous entities; billing drafts skip unmapped leases. |
 | C3-3 | Done | ROS demo soft-ref scan + warnings in Entity Alias unmapped tab (no RosService store on this build). |
 | C3-4 | Done | Analyst entity scope expanded via Bud aliases (`expandEntityScope` + `entityMatchIds`). |
