@@ -6,6 +6,11 @@ export type Dataset = Partial<Record<CategoryId, StoredRecord[]>>;
 
 export interface Scope {
   entity?: string;
+  /**
+   * FND-03c3 — optional expanded set (canonical + approved aliases) used when
+   * filtering published records by legal entity. Prefer `expandEntityScope`.
+   */
+  entityMatchIds?: string[];
   property?: string;
   period?: string;
 }
@@ -15,7 +20,13 @@ const round = (value: number) => Math.round(value * 100) / 100;
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 
 export function inScope(record: StoredRecord, scope: Scope): boolean {
-  if (scope.entity && normalizeId(record.entityId ?? text(record.values.entity_id)) !== normalizeId(scope.entity)) return false;
+  const recordEntity = normalizeId(record.entityId ?? text(record.values.entity_id));
+  if (scope.entityMatchIds && scope.entityMatchIds.length > 0) {
+    const allowed = new Set(scope.entityMatchIds.map(normalizeId));
+    if (!allowed.has(recordEntity)) return false;
+  } else if (scope.entity && recordEntity !== normalizeId(scope.entity)) {
+    return false;
+  }
   if (scope.property && normalizeId(record.propertyId ?? text(record.values.property_id)) !== normalizeId(scope.property)) return false;
   if (scope.period && record.period && !record.period.startsWith(scope.period) && !scope.period.startsWith(record.period)) return false;
   return true;

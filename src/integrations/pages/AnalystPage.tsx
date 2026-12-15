@@ -1,13 +1,16 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Sparkles } from "lucide-react";
+import { buildBudEntityGate } from "@/bud/budEntityGate";
+import { getEntityAliasService } from "@/bud/entityAliasService";
+import { expandEntityScope } from "@/bud/entityScope";
 import { ask, supportedQuestions, type AnalystAnswer } from "@/integrations/engine/analyst";
 import { categoryById } from "@/integrations/engine/categories";
 import type { Dataset, Scope } from "@/integrations/engine/metrics";
 import { Crumb } from "@/components/drill";
 import { ArAnalystPanel } from "@/ar/ui/embeds";
 import { Button, Empty, Notice, Pill, Section, inputClass } from "@/integrations/ui/components";
-import { integrationService, useAsync, useWorkspace } from "@/integrations/ui/hooks";
+import { getIntegrationService, integrationService, useAsync, useWorkspace } from "@/integrations/ui/hooks";
 
 export function AnalystPage() {
   const workspace = useWorkspace();
@@ -15,6 +18,7 @@ export function AnalystPage() {
   const [question, setQuestion] = useState("");
   const [scope, setScope] = useState<Scope>({});
   const [history, setHistory] = useState<{ question: string; answer: AnalystAnswer }[]>([]);
+  const [asking, setAsking] = useState(false);
   const published = Object.entries(dataset).filter(([, records]) => (records ?? []).length > 0);
   const options = useMemo(() => {
     const all = Object.values(dataset).flat().filter(Boolean);
@@ -22,10 +26,24 @@ export function AnalystPage() {
     return { entities: uniq(all.map((record) => record?.entityId)), properties: uniq(all.map((record) => record?.propertyId)), periods: uniq(all.map((record) => record?.period)) };
   }, [dataset]);
 
-  function submit(text: string) {
-    if (!text.trim()) return;
-    setHistory((current) => [{ question: text.trim(), answer: ask(text, dataset, scope) }, ...current]);
-    setQuestion("");
+  async function submit(text: string) {
+    if (!text.trim() || asking) return;
+    setAsking(true);
+    try {
+      let effectiveScope = scope;
+      if (workspace?.tenantId && scope.entity) {
+        const storage = getIntegrationService().storage;
+        const [gate, approved] = await Promise.all([
+          buildBudEntityGate(storage, workspace.tenantId),
+          getEntityAliasService(storage, workspace.tenantId).listAliases({ status: "approved" }),
+        ]);
+        effectiveScope = expandEntityScope(scope, gate, approved);
+      }
+      setHistory((current) => [{ question: text.trim(), answer: ask(text, dataset, effectiveScope) }, ...current]);
+      setQuestion("");
+    } finally {
+      setAsking(false);
+    }
   }
 
   return (
@@ -56,7 +74,7 @@ export function AnalystPage() {
           }}
         >
           <input aria-label="Question" className={`${inputClass} min-w-[20rem] flex-1`} value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="e.g. Which property generated the highest NOI?" />
-          <Button primary type="submit" disabled={!question.trim()}>
+          <Button primary type="submit" disabled={!question.trim() || asking}>
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> Ask
           </Button>
         </form>
