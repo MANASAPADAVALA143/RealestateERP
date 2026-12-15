@@ -1,3 +1,4 @@
+import { buildBudEntityGate } from "../../bud/budEntityGate.ts";
 import type { IntegrationService } from "../../integrations/service/service.ts";
 import { AR_STORES, type ArStoreName, type StorageAdapter } from "../../integrations/service/storage.ts";
 import { balances, unallocated } from "../engine/analytics.ts";
@@ -66,6 +67,7 @@ export function defaultArSettings(workspaceId: string): ArSettings {
     lateFee: { enabled: true, graceDays: 10, percent: 5, flat: 0, minimum: 50 },
     allowance: { Current: 0.5, "1–30": 2, "31–60": 10, "61–90": 25, "90+": 50 },
     approvals: { invoices: true, creditNotes: true, reversals: true },
+    requireMappedEntity: false,
     counters: { invoice: 0, receipt: 0, credit: 0, journal: 0 },
   };
 }
@@ -108,7 +110,16 @@ export class ArService {
     const defaults = defaultArSettings(workspaceId);
     const stored = await this.storage.get<ArSettings>("ar_settings", defaults.id);
     if (!stored) return defaults;
-    return { ...defaults, ...stored, accounts: { ...defaults.accounts, ...stored.accounts }, lateFee: { ...defaults.lateFee, ...stored.lateFee }, allowance: { ...defaults.allowance, ...stored.allowance }, approvals: { ...defaults.approvals, ...stored.approvals }, counters: { ...defaults.counters, ...stored.counters } };
+    return {
+      ...defaults,
+      ...stored,
+      accounts: { ...defaults.accounts, ...stored.accounts },
+      lateFee: { ...defaults.lateFee, ...stored.lateFee },
+      allowance: { ...defaults.allowance, ...stored.allowance },
+      approvals: { ...defaults.approvals, ...stored.approvals },
+      requireMappedEntity: stored.requireMappedEntity ?? defaults.requireMappedEntity,
+      counters: { ...defaults.counters, ...stored.counters },
+    };
   }
 
   async saveSettings(settings: ArSettings, detail: string): Promise<void> {
@@ -138,6 +149,44 @@ export class ArService {
   private assertOpen(date: string, locks: string[], what: string): void {
     if (!isDate(date)) throw new ArError(`${what}: enter a valid date (YYYY-MM-DD).`);
     if (locks.includes(date.slice(0, 7))) throw new ArError(`${what}: period ${date.slice(0, 7)} is locked. Choose a date in an open period or unlock it in Integration Settings.`);
+  }
+
+  /**
+   * FND-03c3 — optional hard guard. Does not rewrite entityId; only blocks when
+   * settings.requireMappedEntity is on and Bud resolve is unmapped/ambiguous.
+   */
+  private async assertEntityMapped(workspaceId: string, entityId: string, what: string): Promise<void> {
+    const settings = await this.settings(workspaceId);
+    if (!settings.requireMappedEntity) return;
+    const code = entityId?.trim();
+    if (!code) throw new ArError(`${what}: legal entity is required when “Require mapped legal entity” is on.`);
+    const gate = await buildBudEntityGate(this.storage, workspaceId);
+    const result = gate.resolve(code);
+    if (result.kind === "unmapped") {
+      throw new ArError(
+        `${what}: entity “${code}” is unmapped in Bud. Approve an alias (or add the legal entity) before creating or posting invoices, or turn off “Require mapped legal entity” in AR Settings.`,
+      );
+    }
+    if (result.kind === "ambiguous") {
+      throw new ArError(
+        `${what}: entity “${code}” matches multiple approved Bud aliases. Resolve the ambiguity in Entity Aliases before continuing.`,
+      );
+    }
+  }
+
+  private async entityMappedOrReason(
+    workspaceId: string,
+    entityId: string,
+    requireMapped: boolean,
+  ): Promise<string | null> {
+    if (!requireMapped) return null;
+    const code = entityId?.trim();
+    if (!code) return "legal entity is missing while “Require mapped legal entity” is on";
+    const gate = await buildBudEntityGate(this.storage, workspaceId);
+    const result = gate.resolve(code);
+    if (result.kind === "unmapped") return `entity “${code}” is unmapped in Bud`;
+    if (result.kind === "ambiguous") return `entity “${code}” is ambiguous in Bud aliases`;
+    return null;
   }
 
   async book(workspaceId: string): Promise<ArBook> {
@@ -269,14 +318,22 @@ export class ArService {
 
   /** Re-runs billing at creation time so a charge can never be drafted twice for the same period. */
   async createDrafts(workspaceId: string, period: string, options: { leaseIds?: string[]; invoiceDate?: string; source?: Lineage } = {}): Promise<{ created: ArInvoice[]; skipped: { tenant: string; reason: string }[] }> {
-    const { user } = await this.context(workspaceId);
+    const { user, settings } = await this.context(workspaceId);
     const run = await this.billingPreview(workspaceId, period, options.invoiceDate);
     const selected = options.leaseIds ? run.proposals.filter((proposal) => proposal.leaseId && options.leaseIds!.includes(proposal.leaseId)) : run.proposals;
     const created: ArInvoice[] = [];
-    for (const proposal of selected) created.push(await this.draftFrom(workspaceId, proposal, user, options.source));
-    if (created.length) await this.audit(workspaceId, "Billing run", period, `${created.length} draft invoice(s) created for ${period}: ${created.map((invoice) => invoice.number).join(", ")}. ${run.skipped.length} charge(s) skipped.`);
+    const skipped = [...run.skipped];
+    for (const proposal of selected) {
+      const mappedReason = await this.entityMappedOrReason(workspaceId, proposal.entityId, settings.requireMappedEntity);
+      if (mappedReason) {
+        skipped.push({ tenant: proposal.tenantName, reason: mappedReason });
+        continue;
+      }
+      created.push(await this.draftFrom(workspaceId, proposal, user, options.source));
+    }
+    if (created.length) await this.audit(workspaceId, "Billing run", period, `${created.length} draft invoice(s) created for ${period}: ${created.map((invoice) => invoice.number).join(", ")}. ${skipped.length} charge(s) skipped.`);
     this.changed();
-    return { created, skipped: run.skipped };
+    return { created, skipped };
   }
 
   async lateFeePreview(workspaceId: string, asOf: string) {
@@ -286,11 +343,15 @@ export class ArService {
   }
 
   async createLateFeeDrafts(workspaceId: string, asOf: string, invoiceIds?: string[]): Promise<ArInvoice[]> {
-    const { user } = await this.context(workspaceId);
+    const { user, settings } = await this.context(workspaceId);
     const run = await this.lateFeePreview(workspaceId, asOf);
     const selected = invoiceIds ? run.proposals.filter((proposal) => invoiceIds.some((id) => proposal.billingKeys.includes(`late|${id}`))) : run.proposals;
     const created: ArInvoice[] = [];
-    for (const proposal of selected) created.push(await this.draftFrom(workspaceId, proposal, user));
+    for (const proposal of selected) {
+      const mappedReason = await this.entityMappedOrReason(workspaceId, proposal.entityId, settings.requireMappedEntity);
+      if (mappedReason) continue;
+      created.push(await this.draftFrom(workspaceId, proposal, user));
+    }
     if (created.length) await this.audit(workspaceId, "Late payment charges drafted", asOf, `${created.length} late payment charge(s) drafted: ${created.map((invoice) => invoice.number).join(", ")}.`);
     this.changed();
     return created;
@@ -304,6 +365,7 @@ export class ArService {
     const lines = input.lines.filter((line) => line.amount);
     if (lines.length === 0 || lines.some((line) => !(line.amount > 0))) throw new ArError("Add at least one line with a positive amount. Use a credit note to reduce an invoice.");
     const lease = input.leaseId ? await this.storage.get<ArLease>("ar_leases", input.leaseId) : undefined;
+    await this.assertEntityMapped(workspaceId, lease?.entityId ?? tenant.entityId, "Manual invoice");
     const invoice = await this.draftFrom(
       workspaceId,
       {
@@ -355,6 +417,7 @@ export class ArService {
     if (invoice.status === "Posted") throw new ArError(`${invoice.number} is already posted.`);
     if (invoice.status === "Draft" && settings.approvals.invoices) throw new ArError(`${invoice.number} must be approved before posting.`);
     if (invoice.status !== "Draft" && invoice.status !== "Approved") throw new ArError(`${invoice.number} is ${invoice.status} and cannot be posted.`);
+    await this.assertEntityMapped(invoice.workspaceId, invoice.entityId, `Posting ${invoice.number}`);
     const date = postingDate ?? invoice.invoiceDate;
     this.assertOpen(date, locks, `Posting ${invoice.number}`);
     const fx = fxFor(settings, invoice.currency, invoice.entityId, date.slice(0, 7));

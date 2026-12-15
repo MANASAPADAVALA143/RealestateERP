@@ -146,8 +146,16 @@ export function ArSettingsPage() {
             {(["invoices", "creditNotes", "reversals"] as const).map((key) => (
               <label key={key} className="flex items-center gap-2"><input type="checkbox" checked={draft.approvals[key]} onChange={(event) => set({ approvals: { ...draft.approvals, [key]: event.target.checked } })} />Require approval for {key === "creditNotes" ? "credit notes and write-offs" : key === "invoices" ? "invoices before posting" : "receipt and invoice reversals"}</label>
             ))}
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={draft.requireMappedEntity}
+                onChange={(event) => set({ requireMappedEntity: event.target.checked })}
+              />
+              Require mapped legal entity (Bud) before invoice create/post
+            </label>
           </div>
-          <Notice tone="sky">Locked periods ({book.lockedPeriods.join(", ") || "none"}) are shared with Data Integrations and block AR posting, receipts, credits, and reversals in those months. <Link to="/data-integrations/settings" className="font-semibold underline">Manage period locks</Link>. Approvals are recorded with the user name; this single-user browser deployment cannot enforce separate approvers.</Notice>
+          <Notice tone="sky">Locked periods ({book.lockedPeriods.join(", ") || "none"}) are shared with Data Integrations and block AR posting, receipts, credits, and reversals in those months. <Link to="/data-integrations/settings" className="font-semibold underline">Manage period locks</Link>. Approvals are recorded with the user name; this single-user browser deployment cannot enforce separate approvers. The mapped-entity guard (FND-03c3) does not rewrite historical entity codes — it only blocks new create/post when the flag is on.</Notice>
         </Section>
         <div className="flex gap-2"><Button primary type="submit" disabled={action.busy}>Save settings</Button><Button onClick={() => setDraft(structuredClone(book.settings))}>Discard changes</Button></div>
       </form>

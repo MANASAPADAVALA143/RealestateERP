@@ -322,6 +322,11 @@ export interface ArSettings {
   /** Expected loss rate (%) per ageing bucket, used for bad debt exposure. */
   allowance: Record<AgeBucket, number>;
   approvals: { invoices: boolean; creditNotes: boolean; reversals: boolean };
+  /**
+   * FND-03c3 — when true, block invoice create/post if entityId is not a Bud
+   * canonical id/code or approved alias. Default false (labels-only mode).
+   */
+  requireMappedEntity: boolean;
   counters: Record<"invoice" | "receipt" | "credit" | "journal", number>;
 }
 

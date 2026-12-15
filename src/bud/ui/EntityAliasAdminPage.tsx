@@ -1,7 +1,6 @@
 /**
- * FND-03b — Legal Entity Alias Administration UI.
- * Propose / approve / reject aliases, unmapped queue, audit trail.
- * Does not wire CDM validation or AR analytics (FND-03c).
+ * FND-03b/c3 — Legal Entity Alias Administration UI.
+ * Propose / approve / reject aliases, unmapped queue (AR/CDM/ROS), audit trail.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -16,7 +15,11 @@ import {
   XCircle,
 } from "lucide-react";
 import { useEntities, entityAliasService, useWorkspaceIdForBud } from "../hooks.ts";
-import { collectUnmappedScanSources } from "../unmappedEntityScan.ts";
+import {
+  collectUnmappedScanSources,
+  rosSoftRefWarnings,
+  type RosSoftRefWarning,
+} from "../unmappedEntityScan.ts";
 import { getAdapter } from "../../lib/serviceAdapter.ts";
 import type {
   EntityAlias,
@@ -74,6 +77,7 @@ export function EntityAliasAdminPage() {
   const [statusFilter, setStatusFilter] = useState<EntityAliasStatus | "All">("All");
   const [aliases, setAliases] = useState<EntityAlias[]>([]);
   const [unmapped, setUnmapped] = useState<UnmappedRow[]>([]);
+  const [rosWarnings, setRosWarnings] = useState<RosSoftRefWarning[]>([]);
   const [loading, setLoading] = useState(true);
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState("");
@@ -107,9 +111,14 @@ export function EntityAliasAdminPage() {
     setScanning(true);
     setError("");
     try {
-      const sources = await collectUnmappedScanSources(getAdapter(), workspaceId);
-      const rows = await entityAliasService().listUnmapped(sources);
+      const adapter = getAdapter();
+      const sources = await collectUnmappedScanSources(adapter, workspaceId);
+      const [rows, warnings] = await Promise.all([
+        entityAliasService().listUnmapped(sources),
+        rosSoftRefWarnings(adapter, workspaceId),
+      ]);
       setUnmapped(rows);
+      setRosWarnings(warnings);
     } catch (err) {
       setError(String(err));
     } finally {
@@ -448,14 +457,27 @@ export function EntityAliasAdminPage() {
       {tab === "unmapped" && (
         <div className="space-y-4">
           <p className="text-sm text-navy/60">
-            Read-only scan of AR invoice entityIds in this workspace plus CDM base entity catalog.
-            Does not alter source data. ROS property soft refs can be added when RosService stores are available on this build.
+            Read-only scan of AR invoice entityIds, CDM base catalog, and Rental OS demo soft-refs (FND-03c3).
+            Does not alter source data. No RosService persistence store on this build — ROS scan uses demo catalogs only.
           </p>
           {scanning ? (
             <div className="flex justify-center py-16">
               <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#C79A2B] border-t-transparent" />
             </div>
-          ) : unmapped.length === 0 ? (
+          ) : (
+            <>
+          {rosWarnings.length > 0 ? (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+              <p className="font-semibold">{rosWarnings.length} ROS soft-ref warning(s)</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">
+                {rosWarnings.slice(0, 12).map((warning) => (
+                  <li key={`${warning.source}-${warning.recordId}`}>{warning.message}</li>
+                ))}
+                {rosWarnings.length > 12 ? <li>…and {rosWarnings.length - 12} more</li> : null}
+              </ul>
+            </div>
+          ) : null}
+          {unmapped.length === 0 ? (
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-8 text-center text-sm text-emerald-800">
               No unmapped external entity codes in the current scan.
             </div>
@@ -490,6 +512,8 @@ export function EntityAliasAdminPage() {
                 </tbody>
               </table>
             </div>
+          )}
+            </>
           )}
         </div>
       )}
