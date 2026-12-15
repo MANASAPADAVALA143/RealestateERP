@@ -1,6 +1,8 @@
 # Phase 0.5.3 — Persistence & Entity Identity Reconciliation  
 ## Design only · 14 December 2026 (Asia/Calcutta)
 
+> **FND-04 update:** Decision assessment (options H1–H4, dual-adapter risk, ROS→`ros.*` lock) lives in `fnd-04-persistence-adr-assessment.md`. Entity alias SoR is Bud (FND-03 / 03d). This file remains the original design baseline.
+
 ---
 
 ## 1. Persistence split **[Verified]**

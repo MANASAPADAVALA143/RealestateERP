@@ -39,6 +39,8 @@ This package answers: *who owns which money and property facts, under which tena
 | 7 | `fnd-03-entity-alias-implementation-spec.md` | FND-03 design spec (merged `dc95f71`) |
 | 8 | `fnd-03a-implementation-report.md` | FND-03a service slice — types/store/tests |
 | 9 | `fnd-03b-implementation-report.md` | FND-03b admin UI — aliases / unmapped / audit |
+| 10 | `fnd-03d-implementation-report.md` | FND-03d Option A — Meridian Bud seed (merged) |
+| 11 | `fnd-04-persistence-adr-assessment.md` | FND-04 persistence SoR assessment (docs only) |
 
 ---
 
