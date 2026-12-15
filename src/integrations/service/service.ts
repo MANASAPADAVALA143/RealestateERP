@@ -22,6 +22,8 @@ import type {
   SyncMode,
   ValidationReport,
 } from "../engine/types.ts";
+import { buildBudEntityGate, mergeBudAliasesOverCdmLinks } from "../../bud/budEntityGate.ts";
+import { getEntityAliasService } from "../../bud/entityAliasService.ts";
 import { baseEntities, baseProperties, DEFAULT_TENANT } from "./master.ts";
 import type { StorageAdapter } from "./storage.ts";
 
@@ -395,16 +397,21 @@ export class IntegrationService {
       entities.set(normalizeId(id), { id, name: text(record.values.entity_name), aliases: [], source: record.jobId });
     }
     const propertyAliases: Record<string, string[]> = {};
-    const entityAliases: Record<string, string[]> = {};
+    const entityAliasesFromLinks: Record<string, string[]> = {};
     const confirmedNew: string[] = [];
     for (const link of links) {
       if (link.masterId === "__new__") {
         confirmedNew.push(link.sourceId);
         continue;
       }
-      const target = link.kind === "property" ? propertyAliases : entityAliases;
+      const target = link.kind === "property" ? propertyAliases : entityAliasesFromLinks;
       target[link.masterId] = [...(target[link.masterId] ?? []), link.sourceId];
     }
+    // C2-3: Bud-approved aliases override CDM import-link aliases for the same source code.
+    const approvedBud = await getEntityAliasService(this.storage, tenantId).listAliases({
+      status: "approved",
+    });
+    const entityAliases = mergeBudAliasesOverCdmLinks(entityAliasesFromLinks, approvedBud);
     const accounts = (dataset.chart_of_accounts ?? []).map((record) => ({
       code: text(record.values.account_code),
       type: text(record.values.account_type),
@@ -439,6 +446,8 @@ export class IntegrationService {
     headers.forEach((header, index) => {
       orders[index] = dateOrders[header] ?? "auto";
     });
+    // C2-1: workspaceId for aliases === CDM tenantId (same string by convention).
+    const budEntityGate = await buildBudEntityGate(this.storage, tenantId);
     return {
       master: master.data,
       propertyAliases: master.propertyAliases,
@@ -449,6 +458,7 @@ export class IntegrationService {
       dateOrders: orders,
       connectionId,
       lockedPeriods: settings.lockedPeriods,
+      budEntityGate,
     };
   }
 
@@ -750,7 +760,7 @@ export class IntegrationService {
 
   async unmappedRecords(tenantId: string): Promise<{ total: number; byRule: Record<string, number> }> {
     const withdrawn = new Set((await this.jobs(tenantId)).filter((job) => job.status === "Withdrawn").map((job) => job.id));
-    const rules = ["property_unmatched", "entity_unmatched", "property_possible_duplicate", "entity_possible_duplicate", "account_unmapped"];
+    const rules = ["property_unmatched", "entity_unmatched", "entity_ambiguous", "property_possible_duplicate", "entity_possible_duplicate", "account_unmapped"];
     const byRule: Record<string, number> = {};
     let total = 0;
     for (const record of await this.storage.getByIndex<StoredRecord>("records", "tenantId", tenantId)) {

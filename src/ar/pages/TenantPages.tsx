@@ -3,8 +3,9 @@ import { Link, useParams } from "react-router-dom";
 import { balances, statementOfAccount, tenantBalances } from "@/ar/engine/analytics";
 import { paymentHistory } from "@/ar/engine/intelligence";
 import type { ArTenant, Frequency } from "@/ar/engine/types";
+import { useEntityDisplays } from "@/ar/ui/entityLabels";
 import { arService, today, useAction, useArBook } from "@/ar/ui/hooks";
-import { ArPage, EmptyLedger, Feedback, Field, SmallButton, Table, Tag, money, nameMaps } from "@/ar/ui/kit";
+import { ArPage, EmptyLedger, EntityLabel, Feedback, Field, SmallButton, Table, Tag, money, nameMaps } from "@/ar/ui/kit";
 import { Button, Empty, Section, inputClass } from "@/integrations/ui/components";
 import { integrationService, useAsync } from "@/integrations/ui/hooks";
 
@@ -24,6 +25,8 @@ export function TenantRegisterPage() {
   const [draft, setDraft] = useState<TenantDraft | null>(null);
   const [search, setSearch] = useState("");
   const action = useAction();
+  const entityIds = book ? [...new Set(book.tenants.map((tenant) => tenant.entityId))] : [];
+  const { labels } = useEntityDisplays(workspaceId, entityIds);
   if (!book || !workspaceId) return null;
   const asOf = today();
   const owed = tenantBalances(book, asOf);
@@ -102,7 +105,7 @@ export function TenantRegisterPage() {
                   <tr key={tenant.id}>
                     <td className="font-semibold">{tenant.code}</td>
                     <td><Link to={`/estate/ar/tenants/${encodeURIComponent(tenant.id)}`} className="font-semibold text-navy underline-offset-2 hover:underline">{tenant.name}</Link><span className="block text-xs text-navy/50">{tenant.source.system}</span></td>
-                    <td>{tenant.entityId}</td>
+                    <td><EntityLabel entityId={tenant.entityId} display={labels.get(tenant.entityId)} /></td>
                     <td>{tenant.propertyName || tenant.propertyId} · {tenant.building || "—"} · {tenant.unit || "—"}</td>
                     <td>{leases.get(tenant.id)?.join(", ") ?? <span className="text-amber-700">No lease</span>}</td>
                     <td>{tenant.billingFrequency}, {tenant.paymentTermsDays} days</td>
