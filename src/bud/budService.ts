@@ -7,6 +7,7 @@ import type {
   ICTransaction, ICElimination,
   ISODateTime,
 } from "./types.ts";
+import { DEFAULT_LEGAL_ENTITIES } from "./defaultLegalEntities.ts";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -67,55 +68,21 @@ export class BudService {
     return entity;
   }
 
+  /**
+   * FND-03d — Idempotent product seed for Gnanova + Meridian legal entities.
+   * Inserts missing catalog rows by id; never overwrites existing rows; never
+   * creates entity aliases (including MHLP→GNV-RE).
+   */
   async seedDefaultEntities(): Promise<void> {
-    const existing = await this.listEntities();
-    if (existing.length > 0) return;
-
-    const defaults: Omit<LegalEntity, "workspaceId" | "createdAt" | "updatedAt">[] = [
-      {
-        id: "GNV-RE",
-        code: "GNV-RE",
-        name: "Gnanova Real Estate Pvt Ltd",
-        type: "Private Limited",
-        currency: "INR",
-        country: "India",
-        registrationNumber: "U70100TG2015PTC099001",
-        taxId: "36AABCG1234F1Z5",
-        fiscalYearStartMonth: 4,
-        isHoldingCompany: false,
-        status: "Active",
-      },
-      {
-        id: "GNV-PROP",
-        code: "GNV-PROP",
-        name: "Gnanova Properties LLP",
-        type: "LLP",
-        currency: "INR",
-        country: "India",
-        registrationNumber: "AAD-1234",
-        taxId: "36AABCG5678G1Z5",
-        fiscalYearStartMonth: 4,
-        isHoldingCompany: false,
-        status: "Active",
-      },
-      {
-        id: "GNV-INFRA",
-        code: "GNV-INFRA",
-        name: "Gnanova Infrastructure Ltd",
-        type: "Public Limited",
-        currency: "INR",
-        country: "India",
-        registrationNumber: "U45200TG2010PLC070001",
-        taxId: "36AABCG9012H1Z5",
-        fiscalYearStartMonth: 4,
-        isHoldingCompany: true,
-        consolidationGroup: "Gnanova Group",
-        status: "Active",
-      },
-    ];
-
-    for (const d of defaults) {
-      await this.upsertEntity(d);
+    for (const seed of DEFAULT_LEGAL_ENTITIES) {
+      const byId = await this.getEntity(seed.id);
+      if (byId) continue;
+      // Same code already present in this workspace under another id — skip.
+      const inWorkspace = (await this.listEntities()).some(
+        (row) => row.code === seed.code || row.id === seed.id,
+      );
+      if (inWorkspace) continue;
+      await this.upsertEntity(seed);
     }
   }
 
