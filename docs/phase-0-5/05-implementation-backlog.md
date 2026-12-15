@@ -12,7 +12,7 @@
 | **FND-01** | Fix Fin (and peer) sticky workspace singleton; pass Auth workspace into analytics/alerts | Design 01 | Workspace leak | Low–medium |
 | **FND-02** | Auth workspace from membership (non-demo); empty-state UI; demo badge | Security invite path preferred | Hardcoded Meridian | Medium (AuthContext) |
 | **FND-03** | Legal entity alias registry (data model + admin UI + unmapped report) | Design 03 | Entity drift | Medium |
-| **FND-04** | Persistence strategy ADR (typed Fin/Bud vs IDB-only; ROS→`ros.*`) | Design 03 | Fragmented SoR | Docs + optional schema **later** |
+| **FND-04** | Persistence strategy ADR (typed Fin/Bud vs IDB-only; ROS→`ros.*`) | Design 03 · FND-03d done | Fragmented SoR | Assessment: `fnd-04-persistence-adr-assessment.md` · impl **later** |
 | **FND-05** | AR→GL bridge v1 (queue, map, dry-run, approve, idempotent post) | FND-01, FND-03, Design 04 | Dual books | High |
 | **FND-06** | EI read aggregators honour SoR map + freshness (no demoData) | FND-01, SoR doc | Fake KPIs | Medium |
 | **SEC-01** | `supabase/phase0_5` scripts 05–07 rehearsal + credential rotation + production decision | Security report | Multi-tenant prod | **Separate programme** |
