@@ -1,7 +1,7 @@
 # Phase 0.5.4 — AR → GL Integration Design  
 ## Design only · 14 December 2026 (Asia/Calcutta)
 
-> **FND-05 update:** Live-code assessment (CoA collision, missing Fin `entityId`, H1 IDB path, options G1–G4) lives in `fnd-05-ar-to-gl-assessment.md`. This file remains the original design baseline.
+> **FND-05 update:** Live-code assessment (CoA collision, missing Fin `entityId`, H1 IDB path, options G1–G4) lives in `fnd-05-ar-to-gl-assessment.md`. Scope and acceptance: `fnd-05-scope-and-acceptance.md`. This file remains the original design baseline.
 
 **Context:** W2 / Sparks ADR defer AR→GL to a later wave. AR already builds **subledger journals** in `src/ar/engine/ledger.ts`. Fin owns **operational GL** via `FinService.createJournal` / `postJournal`. They are **not** automatically linked today.
 
