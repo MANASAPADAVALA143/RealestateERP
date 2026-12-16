@@ -41,6 +41,7 @@ This package answers: *who owns which money and property facts, under which tena
 | 9 | `fnd-03b-implementation-report.md` | FND-03b admin UI — aliases / unmapped / audit |
 | 10 | `fnd-03d-implementation-report.md` | FND-03d Option A — Meridian Bud seed (merged) |
 | 11 | `fnd-04-persistence-adr-assessment.md` | FND-04 persistence SoR assessment (docs only) |
+| 12 | `fnd-05-ar-to-gl-assessment.md` | FND-05 AR→GL bridge assessment (docs only) |
 
 ---
 
