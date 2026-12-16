@@ -23,7 +23,14 @@ export type BudStoreName =
   | "bud_ic_transactions"
   | "bud_ic_eliminations";
 
-export type StoreName = "jobs" | "files" | "records" | "templates" | "links" | "recon" | "audit" | "publications" | "settings" | "connections" | ArStoreName | OpsStoreName | FinStoreName | AlertStoreName | BudStoreName;
+/** FND-05 — AR→GL bridge stores (IndexedDB / memory only). */
+export type BridgeStoreName =
+  | "bridge_settings"
+  | "bridge_entity_modes"
+  | "bridge_account_maps"
+  | "bridge_links";
+
+export type StoreName = "jobs" | "files" | "records" | "templates" | "links" | "recon" | "audit" | "publications" | "settings" | "connections" | ArStoreName | OpsStoreName | FinStoreName | AlertStoreName | BudStoreName | BridgeStoreName;
 
 export type IndexName = "jobId" | "tenantId" | "workspaceId";
 
@@ -53,6 +60,13 @@ export const BUD_STORES: BudStoreName[] = [
   "bud_forecast_lines",
   "bud_ic_transactions",
   "bud_ic_eliminations",
+];
+
+export const BRIDGE_STORES: BridgeStoreName[] = [
+  "bridge_settings",
+  "bridge_entity_modes",
+  "bridge_account_maps",
+  "bridge_links",
 ];
 
 export interface StorageAdapter {
@@ -106,7 +120,7 @@ export class MemoryAdapter implements StorageAdapter {
   }
 }
 
-const STORES: StoreName[] = ["jobs", "files", "records", "templates", "links", "recon", "audit", "publications", "settings", "connections", ...AR_STORES, ...OPS_STORES, ...FIN_STORES, ...ALERT_STORES, ...BUD_STORES];
+const STORES: StoreName[] = ["jobs", "files", "records", "templates", "links", "recon", "audit", "publications", "settings", "connections", ...AR_STORES, ...OPS_STORES, ...FIN_STORES, ...ALERT_STORES, ...BUD_STORES, ...BRIDGE_STORES];
 
 export class IndexedDbAdapter implements StorageAdapter {
   readonly kind = "indexeddb" as const;
@@ -115,14 +129,14 @@ export class IndexedDbAdapter implements StorageAdapter {
 
   constructor(name = "estatecfo-integrations") {
     this.db = new Promise((resolve, reject) => {
-      // v9: FND-03a — entity_aliases store for workspace-scoped legal-entity aliases
-      const request = indexedDB.open(name, 9);
+      // v10: FND-05 — AR→GL bridge settings / modes / maps / links
+      const request = indexedDB.open(name, 10);
       request.onupgradeneeded = () => {
         const db = request.result;
         for (const store of STORES) {
           if (db.objectStoreNames.contains(store)) continue;
           const os = db.createObjectStore(store, { keyPath: "id" });
-          if ((AR_STORES as StoreName[]).includes(store) || (OPS_STORES as StoreName[]).includes(store) || (FIN_STORES as StoreName[]).includes(store) || (ALERT_STORES as StoreName[]).includes(store) || (BUD_STORES as StoreName[]).includes(store)) {
+          if ((AR_STORES as StoreName[]).includes(store) || (OPS_STORES as StoreName[]).includes(store) || (FIN_STORES as StoreName[]).includes(store) || (ALERT_STORES as StoreName[]).includes(store) || (BUD_STORES as StoreName[]).includes(store) || (BRIDGE_STORES as StoreName[]).includes(store)) {
             os.createIndex("workspaceId", "workspaceId", { unique: false });
             continue;
           }

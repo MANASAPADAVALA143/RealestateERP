@@ -5,6 +5,8 @@
 **Architecture locks:** FND-04 **H1** · FND-05 **G1** · Bud canonical entities (FND-03d)  
 **This document does not authorise implementation.** Bridge remains **OFF**. No code, schema apply, posting, or deployment.
 
+> **Update:** Implementation was later authorised separately. See `fnd-05-implementation-report.md`. Product default remains bridge **OFF**. Local demo uses IndexedDB when Supabase env values are placeholders, so the operator page can load without a cloud cutover.
+
 ---
 
 ## 1. Purpose

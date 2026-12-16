@@ -128,6 +128,7 @@ import { ArAgeingPage } from "@/ar/pages/AgeingPage";
 import { CollectionsPage, DisputesPage } from "@/ar/pages/CollectionsPages";
 import { ArReportsPage } from "@/ar/pages/ReportsPage";
 import { ArSettingsPage } from "@/ar/pages/SettingsPage";
+import { ArGlBridgePage } from "@/bridge/ui/BridgePage";
 import { ExecutiveDashboard } from "@/analytics/ui/ExecutiveDashboard";
 import { ArAgingPage } from "@/analytics/ui/ArAgingPage";
 import { RevExpTrendPage } from "@/analytics/ui/RevExpTrendPage";
@@ -230,6 +231,7 @@ export default function App() {
           <Route path="/estate/ar/disputes" element={<DisputesPage />} />
           <Route path="/estate/ar/reports" element={<ArReportsPage />} />
           <Route path="/estate/ar/settings" element={<ArSettingsPage />} />
+          <Route path="/estate/ar/bridge" element={<ArGlBridgePage />} />
           <Route path="/gnanova/realestate" element={<Navigate to="/gnanova/realestate/dashboard" replace />} />
           <Route path="/gnanova/realestate/dashboard" element={<ReDashboardPage />} />
           <Route path="/gnanova/realestate/properties" element={<RePropertiesPage />} />

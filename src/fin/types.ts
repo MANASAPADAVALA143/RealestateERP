@@ -91,6 +91,8 @@ export interface JournalEntry {
   reversalOf?: string;  // id of entry being reversed
   postedBy?: string;
   postedAt?: ISODateTime;
+  /** FND-05 — Bud canonical legal entity on bridged AR→GL journals. Optional on manual Fin journals. */
+  entityId?: string;
   audit: AuditStamp;
 }
 

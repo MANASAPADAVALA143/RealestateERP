@@ -17,6 +17,7 @@ export const arNav: { to: string; label: string }[] = [
   { to: "/estate/ar/disputes", label: "Disputes" },
   { to: "/estate/ar/reports", label: "AR Reports" },
   { to: "/estate/ar/settings", label: "AR Settings" },
+  { to: "/estate/ar/bridge", label: "AR → GL Bridge" },
 ];
 
 export function ArPage({ title, subtitle, actions, children, crumbs }: { title: string; subtitle?: string; actions?: ReactNode; children: ReactNode; crumbs?: { label: string; to?: string }[] }) {
