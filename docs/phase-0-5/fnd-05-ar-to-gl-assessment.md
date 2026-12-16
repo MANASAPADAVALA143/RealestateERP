@@ -25,6 +25,8 @@ AR already posts **balanced subledger journals**. Fin already owns a **separate 
 
 This document does **not** authorise implementation.
 
+> **Update:** G1 was selected as architecture. Scope and acceptance criteria: `fnd-05-scope-and-acceptance.md`. Implementation still unauthorised.
+
 ---
 
 ## 1. Current state **[Verified]**
