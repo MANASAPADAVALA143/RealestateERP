@@ -45,6 +45,7 @@ This package answers: *who owns which money and property facts, under which tena
 | 13 | `fnd-05-scope-and-acceptance.md` | FND-05 G1 scope, failure handling, AC, release gates (docs only) |
 | 14 | `fnd-05-implementation-report.md` | FND-05 G1 bridge implementation |
 | 15 | `fnd-06-ei-read-assessment.md` | FND-06 EI read / SoR / entity-mode assessment (docs only) |
+| 16 | `fnd-06-scope-and-acceptance.md` | FND-06 E1 scope, failure handling, AC, release gates (docs only) |
 
 ---
 
