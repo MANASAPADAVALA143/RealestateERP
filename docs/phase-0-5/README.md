@@ -43,6 +43,7 @@ This package answers: *who owns which money and property facts, under which tena
 | 11 | `fnd-04-persistence-adr-assessment.md` | FND-04 persistence SoR assessment (docs only) |
 | 12 | `fnd-05-ar-to-gl-assessment.md` | FND-05 AR→GL bridge assessment (docs only) |
 | 13 | `fnd-05-scope-and-acceptance.md` | FND-05 G1 scope, failure handling, AC, release gates (docs only) |
+| 14 | `fnd-05-implementation-report.md` | FND-05 G1 bridge implementation |
 
 ---
 

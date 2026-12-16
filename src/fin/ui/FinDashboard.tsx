@@ -78,6 +78,7 @@ export function FinDashboard() {
           { label: "AP Payments", to: "/rental-os/finance/payments", icon: Banknote },
           { label: "Journal Entries", to: "/rental-os/finance/journals", icon: BookOpen },
           { label: "Chart of Accounts", to: "/rental-os/finance/accounts", icon: BookOpen },
+          { label: "AR → GL Bridge", to: "/estate/ar/bridge", icon: BookOpen },
         ].map(({ label, to, icon: Icon }) => (
           <Link key={to} to={to} className="shadow-card flex items-center gap-3 rounded-2xl bg-white p-4 hover:border-[#C79A2B] hover:shadow-md transition border border-transparent">
             <Icon className="h-5 w-5 text-[#C79A2B]" />

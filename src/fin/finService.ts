@@ -229,6 +229,21 @@ export class FinService {
     return updated;
   }
 
+  /**
+   * FND-05 — Period-safe post for the AR→GL bridge.
+   * Existing `postJournal` is unchanged for manual/AP paths.
+   */
+  async postJournalIfPeriodOpen(id: string, postedBy: string): Promise<JournalEntry> {
+    const j = await this.getJournal(id);
+    if (!j) throw new Error(`Journal ${id} not found`);
+    const period = await this.getPeriod(j.periodId);
+    if (!period) throw new Error(`Cannot post: Fin period ${j.periodId} is missing.`);
+    if (period.status !== "Open") {
+      throw new Error(`Cannot post: Fin period ${period.name} is ${period.status}.`);
+    }
+    return this.postJournal(id, postedBy);
+  }
+
   async reverseJournal(id: string, reversalDate: ISODate, _reversalBy: string): Promise<JournalEntry> {
     const j = await this.getJournal(id);
     if (!j) throw new Error(`Journal ${id} not found`);

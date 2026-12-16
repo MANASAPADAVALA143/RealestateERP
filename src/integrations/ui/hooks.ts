@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { isSupabaseConfigured } from "../../lib/demoMode.ts";
 import { IntegrationService, type Tenant, type TenantSettings } from "../service/service.ts";
 import { IndexedDbAdapter, MemoryAdapter } from "../service/storage.ts";
 import { SupabaseAdapter } from "../service/supabaseAdapter.ts";
@@ -6,7 +7,8 @@ import { SupabaseAdapter } from "../service/supabaseAdapter.ts";
 function createService(): IntegrationService {
   const url = import.meta.env.VITE_SUPABASE_URL;
   const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
-  if (url && key) return new IntegrationService(new SupabaseAdapter(url, key));
+  // Placeholder / demo env must stay on IndexedDB (H1). Real Supabase keeps the cloud AR adapter.
+  if (isSupabaseConfigured() && url && key) return new IntegrationService(new SupabaseAdapter(url, key));
   if (typeof indexedDB === "undefined") return new IntegrationService(new MemoryAdapter());
   return new IntegrationService(new IndexedDbAdapter());
 }
